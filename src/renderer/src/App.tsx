@@ -1,5 +1,5 @@
 import { api, isDemo, setDemo } from './api'
-import { DISPLAY_SCALES, applyDisplayScale, readDisplayScale, type DisplayScale } from './displayScale'
+import { DISPLAY_SCALES, applyDisplayScale, readDisplayScale, watchDisplayScale, type DisplayScale } from './displayScale'
 import Guide, { guideSteps } from './components/Guide'
 import { useEffect, useState } from 'react'
 import Segmented from './components/bausteine/Segmented'
@@ -120,6 +120,8 @@ export default function App(): JSX.Element {
   setActiveExchange(exchange)
   const [demo, setDemoState] = useState(isDemo())
   const [displayScale, setDisplayScale] = useState<DisplayScale>(readDisplayScale())
+  // Menü „Darstellung“ und ⌘+ / ⌘− / ⌘0 ändern die Stufe im Hauptprozess, das Segment zieht mit
+  useEffect(() => watchDisplayScale(setDisplayScale), [])
   // Beim allerersten Start öffnet sich die Einführung von selbst
   const [guideStep, setGuideStep] = useState<number | null>(() => {
     try { return localStorage.getItem(GUIDE_SEEN) ? null : 0 } catch { return null }

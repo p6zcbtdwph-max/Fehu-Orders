@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer, webFrame } from 'electron'
+import { contextBridge, ipcRenderer } from 'electron'
 import type { Api } from '../shared/ipc'
 
 async function call(channel: string, ...args: unknown[]): Promise<any> {
@@ -64,7 +64,14 @@ const api: Api = {
 
 contextBridge.exposeInMainWorld('api', api)
 
-// Anzeigegröße (Fehu Design): vergrößert das ganze Fenster gleichmäßig über den Zoom-Faktor
+// Anzeigegröße (Fehu Design): vergrößert das ganze Fenster gleichmäßig über den Zoom-Faktor.
+// Der Hauptprozess speichert sie (anzeigegroesse.json) und führt das Menü „Darstellung“ mit ⌘+ / ⌘− / ⌘0.
 contextBridge.exposeInMainWorld('fehuDisplay', {
-  setZoom: (factor: number) => webFrame.setZoomFactor(factor)
+  setZoom: (factor: number) => { void call('anzeige:setzen', factor) },
+  get: (): Promise<number | null> => call('anzeige:lesen'),
+  onChange: (cb: (factor: number) => void) => {
+    const h = (_e: unknown, factor: number) => cb(factor)
+    ipcRenderer.on('anzeige:groesse', h)
+    return () => ipcRenderer.removeListener('anzeige:groesse', h)
+  },
 })

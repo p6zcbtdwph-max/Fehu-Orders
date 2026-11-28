@@ -1,4 +1,7 @@
-import { app, BrowserWindow, clipboard, dialog, ipcMain, Notification, safeStorage, session, shell, systemPreferences } from 'electron'
+// Zuerst: FEHU_TEST_DATEN lenkt den Datenordner um, bevor irgendetwas ihn liest
+import { testlauf, tresor } from './testdaten'
+import { ANZEIGEGROESSEN, anzeigegroesseLesen, anzeigegroesseSchreiben, istAnzeigegroesse, naechsteAnzeigegroesse, type Anzeigegroesse } from './anzeige'
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, Notification, session, shell, systemPreferences } from 'electron'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { parseBackup, summarize } from '../shared/backup'
 import { localDate } from '../shared/dates'
@@ -126,6 +129,8 @@ function createWindow(): void {
     if (!isOwnUrl(url) && !url.startsWith('blob:')) e.preventDefault()
   })
   win.webContents.on('will-attach-webview', (e) => e.preventDefault())
+  // Gespeicherte Anzeigegröße nach jedem Laden (auch nach Neuladen) wiederherstellen
+  win.webContents.on('did-finish-load', () => win.webContents.setZoomFactor(anzeigegroesse()))
   // Links öffnen im Browser, nicht in der App
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith('https://')) shell.openExternal(url)
@@ -174,7 +179,7 @@ handle('key:status', (): KeyStatusDto => {
   const ex = activeEx()
   const roles = Object.fromEntries(EXCHANGE_IDS.map((id) => [id, { read: hasRole(id, 'read'), trade: hasRole(id, 'trade'), tradeTemporary: tradeKeyInMemory(id) }])) as KeyStatusDto['roles']
   const keys = Object.fromEntries(EXCHANGE_IDS.map((id) => [id, roles[id].read || roles[id].trade])) as Record<ExchangeId, boolean>
-  return { hasKey: keys[ex], encryption: safeStorage.isEncryptionAvailable(), touchId: touchIdAvailable(), exchange: ex, keys, roles, tradeKeyMode: getSettings().tradeKeyMode }
+  return { hasKey: keys[ex], encryption: tresor().isEncryptionAvailable(), touchId: touchIdAvailable(), exchange: ex, keys, roles, tradeKeyMode: getSettings().tradeKeyMode }
 })
 /** Der Schlüssel-Reiter verwaltet Schlüssel jeder Börse, auch wenn gerade eine andere benutzt wird */
 const keyEx = (ex: unknown): ExchangeId => (isExchangeId(ex) ? ex : activeEx())
@@ -308,6 +313,7 @@ handle('settings:save', (s: Partial<Settings>) => {
     for (const ex of EXCHANGE_IDS) if (moveTradeKeyToMemory(ex)) addLog({ action: 'key-save', success: true, message: `${exchangeName(ex)}, ${roleName('trade')}: ${tr('von der Festplatte gelöscht, bleibt nur bis zum Schließen der App', 'removed from disk, kept only until the app closes')}` })
   }
   applyLanguage()
+  menueSetzen() // Menü in der neuen Sprache
   return saved
 })
 // Wechselkurs für die Dollar-Anzeige (1 EUR = x USD), eine Minute zwischengespeichert
@@ -737,6 +743,8 @@ interface SendJob<T extends LadderLevel> {
  */
 async function runSend<T extends LadderLevel>(job: SendJob<T>): Promise<SendResult> {
   const { ex, validate } = job
+  // Testlauf mit FEHU_TEST_DATEN: nie Orders anlegen, auch keinen Probelauf
+  if (testlauf()) throw new Error(tr('Testlauf (FEHU_TEST_DATEN): Die App sendet keine Orders.', 'Test run (FEHU_TEST_DATEN): the app does not send orders.'))
   // Gleich am Anfang, damit niemand erst Touch ID bestätigt und dann erfährt, dass der Schlüssel fehlt.
   // Testen geht bei Bitvavo auch mit dem Nur-Lese-Schlüssel (die App prüft selbst), bei Kraken und Coinbase prüft die Börse
   // mit einem Testauftrag, dafür braucht es das Handelsrecht.
@@ -934,8 +942,59 @@ async function pollAlarms(): Promise<void> {
   }
 }
 
+// ── Anzeigegröße und Menü „Darstellung“ (Fehu Design) ──
+// Ersetzt das Standard-Zoom-Menü von Electron: ⌘+ / ⌘− / ⌘0 gehen in den vier Stufen 90–120 %,
+// gespeichert in userData/anzeigegroesse.json und mit Einstellungen › Anzeige abgeglichen.
+const anzeigegroesse = (): Anzeigegroesse => anzeigegroesseLesen(app.getPath('userData')) ?? 1
+function anzeigegroesseSetzen(faktor: Anzeigegroesse): Anzeigegroesse {
+  try {
+    anzeigegroesseSchreiben(app.getPath('userData'), faktor)
+  } catch { /* ohne Speichern weiter */ }
+  for (const w of BrowserWindow.getAllWindows()) {
+    if (w.isDestroyed()) continue
+    w.webContents.setZoomFactor(faktor)
+    w.webContents.send('anzeige:groesse', faktor)
+  }
+  menueSetzen()
+  return faktor
+}
+const anzeigeSchritt = (richtung: 1 | -1) => anzeigegroesseSetzen(naechsteAnzeigegroesse(anzeigegroesse(), richtung))
+
+/** Eigenes App-Menü. Statt „Darstellung“ von Electron (mit freiem Zoom) gibt es die vier Stufen. */
+function menueSetzen(): void {
+  const jetzt = anzeigegroesse()
+  const entwicklung = !app.isPackaged
+  Menu.setApplicationMenu(Menu.buildFromTemplate([
+    { role: 'appMenu' },
+    { role: 'editMenu' },
+    {
+      label: tr('Darstellung', 'View'),
+      submenu: [
+        { label: tr('Größer', 'Larger'), accelerator: 'CmdOrCtrl+Plus', enabled: jetzt < ANZEIGEGROESSEN[ANZEIGEGROESSEN.length - 1], click: () => anzeigeSchritt(1) },
+        // ⌘= für Tastaturen, auf denen + nur mit Umschalt geht (US)
+        { label: tr('Größer', 'Larger'), accelerator: 'CmdOrCtrl+=', visible: false, acceleratorWorksWhenHidden: true, click: () => anzeigeSchritt(1) },
+        { label: tr('Kleiner', 'Smaller'), accelerator: 'CmdOrCtrl+-', enabled: jetzt > ANZEIGEGROESSEN[0], click: () => anzeigeSchritt(-1) },
+        { label: tr('Normale Größe', 'Actual size'), accelerator: 'CmdOrCtrl+0', click: () => anzeigegroesseSetzen(1) },
+        { type: 'separator' },
+        ...ANZEIGEGROESSEN.map((f) => ({ label: `${Math.round(f * 100)} %`, type: 'radio' as const, checked: jetzt === f, click: () => anzeigegroesseSetzen(f) })),
+        { type: 'separator' },
+        { role: 'togglefullscreen' },
+        ...(entwicklung ? [{ type: 'separator' as const }, { role: 'reload' as const }, { role: 'toggleDevTools' as const }] : []),
+      ],
+    },
+    { role: 'windowMenu' },
+  ]))
+}
+
+handle('anzeige:lesen', () => anzeigegroesseLesen(app.getPath('userData')))
+handle('anzeige:setzen', (f: unknown) => {
+  if (!istAnzeigegroesse(f)) throw new Error(tr('Diese Anzeigegröße gibt es nicht.', 'This display size does not exist.'))
+  return anzeigegroesseSetzen(f)
+})
+
 app.whenReady().then(() => {
   applyLanguage()
+  menueSetzen()
   // Das Fenster braucht keine Kamera, kein Mikrofon, keinen Standort usw.
   session.defaultSession.setPermissionRequestHandler((_wc, _perm, cb) => cb(false))
   session.defaultSession.setPermissionCheckHandler(() => false)

@@ -1,7 +1,8 @@
 // Lokale Ablage im App-Ordner (~/Library/Application Support/Fehu Orders).
 // Der API-Schlüssel wird mit Electron safeStorage verschlüsselt. Den Generalschlüssel
 // dafür verwaltet der macOS-Schlüsselbund, genau wie beim Lifemanager.
-import { app, safeStorage } from 'electron'
+import { app } from 'electron'
+import { tresor } from './testdaten'
 import { copyFileSync, existsSync, readFileSync, renameSync, writeFileSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import type { ClosedOrder, Credentials } from './exchange'
@@ -38,9 +39,9 @@ export function saveCredentials(c: Credentials, ex: ExchangeId = 'kraken', role:
     if (existsSync(f)) unlinkSync(f)
     return
   }
-  if (!safeStorage.isEncryptionAvailable()) throw new Error(tr('Der Schlüsselbund ist nicht verfügbar. Der Schlüssel wird nicht unverschlüsselt gespeichert.', 'The macOS keychain is not available. The key is never stored unencrypted.'))
+  if (!tresor().isEncryptionAvailable()) throw new Error(tr('Der Schlüsselbund ist nicht verfügbar. Der Schlüssel wird nicht unverschlüsselt gespeichert.', 'The macOS keychain is not available. The key is never stored unencrypted.'))
   const f = keyFile(ex, role)
-  writeFileSync(`${f}.tmp`, safeStorage.encryptString(JSON.stringify(c)), { mode: 0o600 })
+  writeFileSync(`${f}.tmp`, tresor().encryptString(JSON.stringify(c)), { mode: 0o600 })
   renameSync(`${f}.tmp`, f)
   if (role === 'trade') memoryKeys.delete(ex)
 }
@@ -50,7 +51,7 @@ export function loadCredentials(ex: ExchangeId = 'kraken', role: KeyRole = 'trad
   const f = keyFile(ex, role)
   if (!existsSync(f)) return null
   try {
-    return JSON.parse(safeStorage.decryptString(readFileSync(f)))
+    return JSON.parse(tresor().decryptString(readFileSync(f)))
   } catch {
     return null
   }
@@ -95,13 +96,13 @@ export function clearAllCredentials(): { exchange: ExchangeId; roles: KeyRole[] 
 const ipFile = () => file('home-ip.bin')
 
 export function saveHomeIps(ips: HomeIp[]): void {
-  if (!safeStorage.isEncryptionAvailable()) throw new Error(tr('Der Schlüsselbund ist nicht verfügbar. Die IP-Adresse wird nicht unverschlüsselt gespeichert.', 'The macOS keychain is not available. The IP address is never stored unencrypted.'))
+  if (!tresor().isEncryptionAvailable()) throw new Error(tr('Der Schlüsselbund ist nicht verfügbar. Die IP-Adresse wird nicht unverschlüsselt gespeichert.', 'The macOS keychain is not available. The IP address is never stored unencrypted.'))
   const f = ipFile()
   if (!ips.length) {
     if (existsSync(f)) unlinkSync(f)
     return
   }
-  writeFileSync(`${f}.tmp`, safeStorage.encryptString(JSON.stringify(cleanIps(ips))), { mode: 0o600 })
+  writeFileSync(`${f}.tmp`, tresor().encryptString(JSON.stringify(cleanIps(ips))), { mode: 0o600 })
   renameSync(`${f}.tmp`, f)
 }
 
@@ -109,7 +110,7 @@ export function loadHomeIps(): HomeIp[] {
   const f = ipFile()
   if (!existsSync(f)) return []
   try {
-    return cleanIps(JSON.parse(safeStorage.decryptString(readFileSync(f))))
+    return cleanIps(JSON.parse(tresor().decryptString(readFileSync(f))))
   } catch {
     return []
   }
