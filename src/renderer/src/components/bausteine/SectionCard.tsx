@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import LinkKnopf from './LinkKnopf'
+import Knopf from './Knopf'
 
 /** Karte mit Überschrift und optionalem Link oder Knopf rechts. */
 export default function SectionCard({ title, action, children, className = '' }: {
@@ -22,8 +22,8 @@ export default function SectionCard({ title, action, children, className = '' }:
 /** Kleiner Textlink rechts im Kartenkopf. */
 export function SectionLink({ onClick, children }: { onClick: () => void; children: ReactNode }): JSX.Element {
   return (
-    <LinkKnopf onClick={onClick}>
+    <Knopf art="link" onClick={onClick}>
       {children}
-    </LinkKnopf>
+    </Knopf>
   )
 }

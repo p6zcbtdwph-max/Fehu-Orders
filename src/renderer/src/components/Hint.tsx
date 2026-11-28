@@ -4,7 +4,7 @@
 import { useState, useSyncExternalStore, type ReactNode } from 'react'
 import { ChevronDown, ChevronUp, Info, type LucideIcon } from 'lucide-react'
 import { tr } from '@shared/i18n'
-import LinkKnopf from './bausteine/LinkKnopf'
+import Knopf from './bausteine/Knopf'
 
 const KEY = 'fehu-orders-hints-seen'
 const listeners = new Set<() => void>()
@@ -63,8 +63,8 @@ export default function Hint({ id, title, children, tone = 'info', icon: Icon = 
         <strong>{title}</strong> {children}
       </div>
       {isSeen
-        ? <LinkKnopf className="flex-shrink-0 text-xs" onClick={() => setOpen(false)} aria-expanded>{tr('Einklappen', 'Collapse')} <ChevronUp size={12} className="inline" aria-hidden /></LinkKnopf>
-        : <LinkKnopf className="flex-shrink-0 text-xs" onClick={() => write([...seen, id])}>{tr('Verstanden', 'Got it')}</LinkKnopf>}
+        ? <Knopf art="link" className="flex-shrink-0 text-xs" onClick={() => setOpen(false)} aria-expanded>{tr('Einklappen', 'Collapse')} <ChevronUp size={12} className="inline" aria-hidden /></Knopf>
+        : <Knopf art="link" className="flex-shrink-0 text-xs" onClick={() => write([...seen, id])}>{tr('Verstanden', 'Got it')}</Knopf>}
     </div>
   )
 }

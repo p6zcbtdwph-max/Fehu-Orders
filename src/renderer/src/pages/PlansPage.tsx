@@ -20,7 +20,6 @@ import { exchangeOf, exName, probeOk } from '@shared/exchanges'
 import TradeKeyGate, { canTest, useTradeKey } from '../components/TradeKeyGate'
 import type { PlanData } from '../plan-data'
 import Knopf from '../components/bausteine/Knopf'
-import LinkKnopf from '../components/bausteine/LinkKnopf'
 
 export type PlanFilter = 'all' | 'drafts' | 'running' | 'done' | 'orders'
 
@@ -106,7 +105,7 @@ export default function PlansPage({ hasKey, data, view, onView, onEditDraft, onP
           <Knopf symbol={RefreshCw} onClick={load}>{tr('Aktualisieren', 'Refresh')}</Knopf>
         </div>
       </header>
-      {!hasKey && <p className="notice notice-info mb-4">{tr(`Ohne ${exName()}-Schlüssel siehst du nur deine Entwürfe und gespeicherten Pläne, aber nicht, was bei ${exName()} offen oder ausgeführt ist.`, `Without a ${exName()} key you only see your drafts and saved plans, not what is open or filled at ${exName()}.`)} <LinkKnopf onClick={onNeedKey}>{tr('Schlüssel hinterlegen', 'Add key')}</LinkKnopf></p>}
+      {!hasKey && <p className="notice notice-info mb-4">{tr(`Ohne ${exName()}-Schlüssel siehst du nur deine Entwürfe und gespeicherten Pläne, aber nicht, was bei ${exName()} offen oder ausgeführt ist.`, `Without a ${exName()} key you only see your drafts and saved plans, not what is open or filled at ${exName()}.`)} <Knopf art="link" onClick={onNeedKey}>{tr('Schlüssel hinterlegen', 'Add key')}</Knopf></p>}
       {error && <p className="notice notice-danger mb-4">{error}</p>}
       {notice && <p className="notice notice-success mb-4">{notice}</p>}
 
@@ -196,7 +195,7 @@ function PlanDetail({ e, data, hasKey, onBack, onEditDraft, onPlanSell, onNeedKe
 }) {
   return (
     <div className="space-y-4">
-      <LinkKnopf className="inline-flex items-center gap-1 text-sm" onClick={onBack}><ArrowLeft size={14} /> {tr('Alle Pläne', 'All plans')}</LinkKnopf>
+      <Knopf art="link" className="inline-flex items-center gap-1 text-sm" onClick={onBack}><ArrowLeft size={14} /> {tr('Alle Pläne', 'All plans')}</Knopf>
       <div className="flex flex-wrap items-center gap-3">
         <h2 className="text-xl font-semibold text-ink">{entryTitle(e)}</h2>
         <StatusPill e={e} />

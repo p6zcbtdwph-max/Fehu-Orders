@@ -12,7 +12,6 @@ import Modal from '../../components/bausteine/Modal'
 import { num } from '../../format'
 import { useMoney } from '../../money'
 import Knopf from '../../components/bausteine/Knopf'
-import LinkKnopf from '../../components/bausteine/LinkKnopf'
 import Feld from '../../components/bausteine/Feld'
 import Haken from '../../components/bausteine/Haken'
 
@@ -43,7 +42,7 @@ export function FirstTestDialog({ limit, setLimit, minOrder, hasKey, onNeedKey, 
           <li>
             <strong>{tr('Obergrenze klein halten.', 'Keep the limit small.')}</strong>{' '}
             {limit !== null && limit > 50
-              ? <>{tr('Die Obergrenze steht bei', 'It is set to')} {eur(limit)}. <LinkKnopf onClick={() => api().saveSettings({ maxPlanEur: 50 }).then((s) => setLimit(s.maxPlanEur))}>{tr('Auf 50 € senken', 'Lower to 50 €')}</LinkKnopf></>
+              ? <>{tr('Die Obergrenze steht bei', 'It is set to')} {eur(limit)}. <Knopf art="link" onClick={() => api().saveSettings({ maxPlanEur: 50 }).then((s) => setLimit(s.maxPlanEur))}>{tr('Auf 50 € senken', 'Lower to 50 €')}</Knopf></>
               : limit !== null ? <>{tr('Die Obergrenze steht bei', 'It is set to')} {eur(limit)}. {tr('Passt.', 'Fine.')}</> : null}
           </li>
           {tr(
@@ -67,7 +66,7 @@ export function FirstTestDialog({ limit, setLimit, minOrder, hasKey, onNeedKey, 
           `Dein Mindest-Orderwert steht bei ${eur(minOrder)}. Schon eine einzige Order wäre damit größer als die 50-€-Grenze beim ersten Test, die App würde nichts senden. Senke ihn für den Test in den Einstellungen, zum Beispiel auf 10 €.`,
           `Your minimum order value is ${eur(minOrder)}. Even a single order would then be larger than the 50 € first-test limit, so the app would send nothing. Lower it in Settings for the test, for example to 10 €.`,
         )}</p>}
-        {!hasKey && <p className="notice notice-info">{tr('Für Schritt 3 bis 5 brauchst du einen Schlüssel.', 'For steps 3 to 5 you need a key.')} <LinkKnopf onClick={() => { onClose(); onNeedKey() }}>{tr('Schlüssel anlegen', 'Create key')}</LinkKnopf></p>}
+        {!hasKey && <p className="notice notice-info">{tr('Für Schritt 3 bis 5 brauchst du einen Schlüssel.', 'For steps 3 to 5 you need a key.')} <Knopf art="link" onClick={() => { onClose(); onNeedKey() }}>{tr('Schlüssel anlegen', 'Create key')}</Knopf></p>}
         {onOpenOrders && <p className="text-xs text-ink-muted">{tr(<>Geht etwas schief, stoppt die <strong>Notbremse</strong> oben rechts alle offenen Orders auf einmal.</>, <>If something goes wrong, the <strong>emergency stop</strong> at the top right stops all open orders at once.</>)}</p>}
       </div>
     </Modal>

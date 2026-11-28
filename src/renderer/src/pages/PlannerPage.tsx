@@ -30,7 +30,6 @@ import { currencySign, toInputText } from '@shared/number-format'
 import { useMoney } from '../money'
 import { activeExchange, exName, FIRST_TEST_MAX_EUR, probeHint } from '@shared/exchanges'
 import Knopf from '../components/bausteine/Knopf'
-import LinkKnopf from '../components/bausteine/LinkKnopf'
 import Haken from '../components/bausteine/Haken'
 
 
@@ -454,19 +453,19 @@ export default function PlannerPage({ hasKey, onNeedKey, prefill, onPrefillUsed,
         <p className="notice notice-accent mb-4 flex flex-wrap items-center gap-x-3 gap-y-1">
           <ClipboardList size={16} className="flex-shrink-0" />
           <span className="flex-1">{tr(<>Du bearbeitest den Entwurf <strong>{draft.name}</strong>. Änderungen speicherst du mit „Als Entwurf“.</>, <>You are editing the draft <strong>{draft.name}</strong>. Save changes with “Save as draft”.</>)}</span>
-          <LinkKnopf onClick={() => { setDraft(null); setDraftMsg(null) }}>{tr('Bearbeiten beenden', 'Stop editing')}</LinkKnopf>
+          <Knopf art="link" onClick={() => { setDraft(null); setDraftMsg(null) }}>{tr('Bearbeiten beenden', 'Stop editing')}</Knopf>
         </p>
       )}
       {draftMsg && (
         <p className="notice notice-success mb-4 flex flex-wrap items-center gap-x-3 gap-y-1">
           <span className="flex-1">{draftMsg}</span>
-          {onOpenDrafts && <LinkKnopf onClick={onOpenDrafts}>{tr('Zu den Entwürfen', 'Go to drafts')}</LinkKnopf>}
+          {onOpenDrafts && <Knopf art="link" onClick={onOpenDrafts}>{tr('Zu den Entwürfen', 'Go to drafts')}</Knopf>}
         </p>
       )}
       {!hasKey && (
         <p className="notice notice-info mb-4">
           {tr(`Planen geht auch ohne Schlüssel. Zum Prüfen und Senden brauchst du einen ${exName()}-API-Schlüssel.`, `You can plan without a key. To check and send you need a ${exName()} API key.`)}{' '}
-          <LinkKnopf onClick={onNeedKey}>{tr('Schlüssel hinterlegen', 'Add key')}</LinkKnopf>
+          <Knopf art="link" onClick={onNeedKey}>{tr('Schlüssel hinterlegen', 'Add key')}</Knopf>
         </p>
       )}
 
@@ -529,10 +528,10 @@ export default function PlannerPage({ hasKey, onNeedKey, prefill, onPrefillUsed,
                   <div className="grid grid-cols-1 gap-3 @md:grid-cols-2">{sendCountField}</div>
                   {postOnlyField}
                   {(!!shortfall || overLimit || wrong.length > 0 || !ladder?.valid) && (
-                    <p className="notice notice-warning">{tr('Es gibt noch Warnungen. Schau sie dir im Schritt „Prüfen“ an.', 'There are still warnings. Have a look at them in the “Check” step.')} <LinkKnopf onClick={() => goStep(3)}>{tr('Zu Prüfen', 'Go to Check')}</LinkKnopf></p>
+                    <p className="notice notice-warning">{tr('Es gibt noch Warnungen. Schau sie dir im Schritt „Prüfen“ an.', 'There are still warnings. Have a look at them in the “Check” step.')} <Knopf art="link" onClick={() => goStep(3)}>{tr('Zu Prüfen', 'Go to Check')}</Knopf></p>
                   )}
                   {sendError && <p className="notice notice-danger">{sendError}</p>}
-                  {!hasKey && <p className="notice notice-info">{tr(`Zum Senden brauchst du einen ${exName()}-API-Schlüssel. Als Entwurf aufheben geht auch ohne.`, `To send you need a ${exName()} API key. Saving as a draft works without one.`)} <LinkKnopf onClick={onNeedKey}>{tr('Schlüssel hinterlegen', 'Add key')}</LinkKnopf></p>}
+                  {!hasKey && <p className="notice notice-info">{tr(`Zum Senden brauchst du einen ${exName()}-API-Schlüssel. Als Entwurf aufheben geht auch ohne.`, `To send you need a ${exName()} API key. Saving as a draft works without one.`)} <Knopf art="link" onClick={onNeedKey}>{tr('Schlüssel hinterlegen', 'Add key')}</Knopf></p>}
                 </div>
               </SectionCard>
               <div className="grid grid-cols-1 gap-3 @md:grid-cols-2">

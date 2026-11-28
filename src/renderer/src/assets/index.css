@@ -499,10 +499,11 @@ p, li, dd, blockquote { hyphens: auto; }
   input.input-sm, select.input-sm { @apply h-control-sm py-0; }
   .segmented-item { @apply h-6 py-0; }
   .segmented-md { @apply h-8 py-0; }
-  /* Text-Knopf ohne Fläche, z. B. „Alle anzeigen“ oder „Bearbeiten“ in Karten */
+  /* Knopf art="link" (Fehu Design, 03 Bausteine.md › Knopf): Schrift gold-ink, unterstrichen, Fokusring.
+     Steht im Text, z. B. „Zu den Einstellungen“ oder „Alle anzeigen“ im Kartenkopf. */
   .btn-link {
-    @apply inline-flex items-center gap-1 rounded-md text-xs font-medium text-accent-fg hover:underline
-      focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/40;
+    @apply inline-flex items-center gap-1 rounded-sm text-xs font-medium text-accent-fg underline decoration-1 underline-offset-2
+      transition-colors hover:decoration-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/40;
   }
   /* Auswahl-Chip als Knopf (gleich wie chipClass, aus = Standard) */
   /* Sterne-Bewertung (v1.68): ein Stern = ein Knopf, aria-pressed = gefüllt */
@@ -521,11 +522,6 @@ p, li, dd, blockquote { hyphens: auto; }
   /* Schalter-Zeile in Formularen (v1.68): Haken + Text, ganze Zeile klickbar */
   .btn-switch {
     @apply inline-flex items-center gap-3 rounded-lg text-left;
-  }
-  /* Leiser Textknopf (v1.68): wie btn-link, aber grau, z. B. „Erledigte zeigen“ */
-  .btn-quiet {
-    @apply inline-flex items-center gap-1 rounded-md text-xs font-medium text-ink-muted transition-colors hover:text-ink
-      focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/40;
   }
   .btn-chip {
     @apply inline-flex h-7 items-center gap-1 rounded-full border border-line bg-surface px-2.5 text-xs font-medium text-ink-muted transition-colors

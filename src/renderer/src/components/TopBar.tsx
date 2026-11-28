@@ -5,7 +5,6 @@ import Modal from './bausteine/Modal'
 import { tr } from '@shared/i18n'
 import { EXCHANGE_IDS, exchangeName, exName, type ExchangeId } from '@shared/exchanges'
 import Knopf from './bausteine/Knopf'
-import LinkKnopf from './bausteine/LinkKnopf'
 
 const drag = { WebkitAppRegion: 'drag' } as React.CSSProperties
 const noDrag = { WebkitAppRegion: 'no-drag' } as React.CSSProperties
@@ -38,7 +37,7 @@ export default function TopBar({ exchange, keys, hasKey, demo, onExchange, onMan
         <span className="flex items-center gap-2 rounded-full bg-warning-soft px-3 py-1 text-xs font-medium text-warning-fg" style={noDrag}
           title={tr(`Beispielkurse und erfundenes Guthaben. Es wird nichts an ${exName()} gesendet, probier ruhig alles aus.`, `Sample prices and made-up balances. Nothing is sent to ${exName()}, so feel free to try everything.`)}>
           <PlayCircle size={14} /> {tr(`Demo: nichts geht an ${exName()}`, `Demo: nothing goes to ${exName()}`)}
-          <LinkKnopf className="text-xs" onClick={onEndDemo}>{tr('Beenden', 'End')}</LinkKnopf>
+          <Knopf art="link" className="text-xs" onClick={onEndDemo}>{tr('Beenden', 'End')}</Knopf>
         </span>
       )}
       <div className="ml-auto" style={noDrag}>

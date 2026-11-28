@@ -3,9 +3,9 @@ import type { LucideIcon } from 'lucide-react'
 
 // Der eine Knopf der App (Fehu Design, 03 Bausteine.md › Knopf).
 // Aussehen kommt aus den Klassen .btn-* in assets/index.css, die auf den Fehu-Tokens stehen.
-// Gleiche API wie im Lifemanager.
+// Gleiche API wie im Lifemanager. Die Art 'link' ersetzt den früheren Baustein LinkKnopf.
 
-export type KnopfArt = 'primaer' | 'sekundaer' | 'leise' | 'gefahr'
+export type KnopfArt = 'primaer' | 'sekundaer' | 'leise' | 'gefahr' | 'link'
 export type KnopfGroesse = 'klein' | 'normal' | 'gross'
 
 const ART: Record<KnopfArt, string> = {
@@ -13,12 +13,17 @@ const ART: Record<KnopfArt, string> = {
   sekundaer: 'btn-secondary',
   leise: 'btn-ghost',
   gefahr: 'btn-danger',
+  link: 'btn-link',
 }
 const GROESSE: Record<KnopfGroesse, string> = { klein: 'btn-sm', normal: '', gross: 'btn-lg' }
 const SYMBOL_PX: Record<KnopfGroesse, number> = { klein: 14, normal: 16, gross: 16 }
 
 type Basis = ButtonHTMLAttributes<HTMLButtonElement> & {
-  /** Standard 'sekundaer'. Höchstens ein 'primaer' je Ansicht. */
+  /**
+   * Standard 'sekundaer'. Höchstens ein 'primaer' je Ansicht.
+   * 'link': Textknopf ohne Fläche (gold-ink, unterstrichen, Fokusring) für Sprünge und kleine Nebenaktionen
+   * im Text („Zu den Einstellungen“, „Verstanden“). Ohne feste Höhe, die Größe gilt dort nicht.
+   */
   art?: KnopfArt
   /** klein 28, normal 32, gross 40 px. Standard 'normal'. */
   groesse?: KnopfGroesse
@@ -32,6 +37,8 @@ type NurSymbol = Basis & { nurSymbol: true; symbol: LucideIcon; 'aria-label': st
 export type KnopfProps = MitText | NurSymbol
 
 export function knopfKlassen(art: KnopfArt = 'sekundaer', groesse: KnopfGroesse = 'normal', nurSymbol = false, extra = ''): string {
+  // Link-Knopf steht im Text: keine Fläche, keine Höhe, kein Innenabstand (.btn-link statt .btn)
+  if (art === 'link') return [ART.link, extra].filter(Boolean).join(' ')
   return ['btn', ART[art], GROESSE[groesse], nurSymbol ? 'btn-icon' : '', extra].filter(Boolean).join(' ')
 }
 

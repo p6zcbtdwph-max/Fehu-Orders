@@ -10,7 +10,6 @@ import { localDate } from '@shared/dates'
 import { num, fmtDate } from '../format'
 import { NumberField } from './NumberField'
 import Knopf from './bausteine/Knopf'
-import LinkKnopf from './bausteine/LinkKnopf'
 import Feld from './bausteine/Feld'
 
 export default function TaxFreeCard({ coin, held, sellVolume, decimals }: {
@@ -81,7 +80,7 @@ export default function TaxFreeCard({ coin, held, sellVolume, decimals }: {
 
           {hp && hp.lots.length > 0 && (
             <div>
-              <LinkKnopf className="text-xs" onClick={() => setShowLots(!showLots)}>{showLots ? tr('Käufe ausblenden', 'Hide purchases') : tr(`Gehaltene Käufe zeigen (${hp.lots.length})`, `Show held purchases (${hp.lots.length})`)}</LinkKnopf>
+              <Knopf art="link" className="text-xs" onClick={() => setShowLots(!showLots)}>{showLots ? tr('Käufe ausblenden', 'Hide purchases') : tr(`Gehaltene Käufe zeigen (${hp.lots.length})`, `Show held purchases (${hp.lots.length})`)}</Knopf>
               {showLots && (
                 <div className="mt-2 overflow-x-auto">
                   <table className="data-table">

@@ -14,7 +14,6 @@ import { useMoney } from '../money'
 import { activeExchange, exName, probeOk } from '@shared/exchanges'
 import TradeKeyGate, { canTest, useTradeKey } from './TradeKeyGate'
 import Knopf from './bausteine/Knopf'
-import LinkKnopf from './bausteine/LinkKnopf'
 
 /** Was ein Entwurf jetzt bedeuten würde: Stufen nach den aktuellen Regeln des Paars */
 export function evaluate(d: DraftDto, pair: PairDto | undefined, last: number | undefined, minCost: number) {
@@ -116,7 +115,7 @@ export function ReleaseModal({ draft, pair, last, minOrder, hasKey, onNeedKey, o
           </>
         )}
         {hasKey && <TradeKeyGate exchange={activeExchange()} state={tk} />}
-        {!hasKey && <p className="notice notice-info">{tr(`Zum Senden brauchst du einen ${exName()}-API-Schlüssel.`, `To release you need a ${exName()} API key.`)} <LinkKnopf onClick={onNeedKey}>{tr('Schlüssel anlegen', 'Create key')}</LinkKnopf></p>}
+        {!hasKey && <p className="notice notice-info">{tr(`Zum Senden brauchst du einen ${exName()}-API-Schlüssel.`, `To release you need a ${exName()} API key.`)} <Knopf art="link" onClick={onNeedKey}>{tr('Schlüssel anlegen', 'Create key')}</Knopf></p>}
         {err && <p className="notice notice-danger">{err}</p>}
         {result && (
           <div className={`notice ${failed.length ? 'notice-warning' : 'notice-success'}`}>

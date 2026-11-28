@@ -4,7 +4,7 @@ import type { Holding } from '@shared/holdings'
 import { tr } from '@shared/i18n'
 import { exName } from '@shared/exchanges'
 import { num } from '../format'
-import LinkKnopf from './bausteine/LinkKnopf'
+import Knopf from './bausteine/Knopf'
 import Haken from './bausteine/Haken'
 
 export default function HoldingsCard({ holdings, pairId, showAll, onShowAll, onPick, eur, hasKey, loading }: {
@@ -59,7 +59,7 @@ export default function HoldingsCard({ holdings, pairId, showAll, onShowAll, onP
                       title={h.dust ? tr('Zu wenig frei für eine Order', 'Too little free for an order') : tr(`${h.pair.name} im Planer wählen`, `Choose ${h.pair.name} in the planner`)}>
                       <td>
                         {h.dust ? <span className="font-medium">{h.coin}</span> : (
-                          <LinkKnopf className="font-medium" onClick={(e) => { e.stopPropagation(); onPick(h.pair.id) }}>{h.coin}</LinkKnopf>
+                          <Knopf art="link" className="font-medium" onClick={(e) => { e.stopPropagation(); onPick(h.pair.id) }}>{h.coin}</Knopf>
                         )}
                       </td>
                       <td className="num tabular-nums">{h.available > 0 ? num(h.available, h.pair.volumeDecimals) : '–'}</td>
