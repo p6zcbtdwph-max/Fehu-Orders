@@ -11,6 +11,7 @@
   --chart-4: var(--fd-chart-4); --chart-5: var(--fd-chart-5); --chart-6: var(--fd-chart-6);
   --chart-good: var(--fd-success-solid); --chart-warning: var(--fd-warning-solid);
   --chart-critical: var(--fd-danger-solid); --chart-neutral: var(--fd-chart-neutral);
+  --chart-other: var(--fd-chart-axis); /* „Sonstige“ ab dem 7. Coin */
   --chart-text: var(--fd-chart-axis); --chart-grid: var(--fd-chart-grid); --chart-grid-strong: var(--fd-line-strong);
   --chart-surface: var(--fd-surface); --chart-sunken: var(--fd-sunken); --chart-border: var(--fd-line);
   --chart-ink: var(--fd-ink); --chart-cursor: var(--fd-line-strong); --chart-empty: var(--fd-line);

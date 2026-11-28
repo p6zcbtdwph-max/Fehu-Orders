@@ -6,7 +6,7 @@ import SectionCard from '../components/bausteine/SectionCard'
 import Segmented from '../components/bausteine/Segmented'
 import { tr } from '@shared/i18n'
 import { activeExchange, exchangeName } from '@shared/exchanges'
-import { buildPortfolio, buildWhole, cleanManual, MAX_MANUAL, type ManualHolding, type WholePortfolio, type WholeSource, cleanTargets, MAX_CASH_POTS, MAX_TARGETS, shares, TARGET_HINT_POINTS, targetGaps, targetSum, type CashPot, type CoinRow, type PortfolioSlice, type PortfolioSource, type PortfolioTargets, type TargetGap } from '@shared/portfolio'
+import { groupOthers, MAX_SERIES, OTHERS_KEY, buildPortfolio, buildWhole, cleanManual, MAX_MANUAL, type ManualHolding, type WholePortfolio, type WholeSource, cleanTargets, MAX_CASH_POTS, MAX_TARGETS, shares, TARGET_HINT_POINTS, targetGaps, targetSum, type CashPot, type CoinRow, type PortfolioSlice, type PortfolioSource, type PortfolioTargets, type TargetGap } from '@shared/portfolio'
 import { parseNumber, toInputText } from '@shared/number-format'
 import { num, numberFormat, pct, fmtDate, fmtDayMonth, fmtTime } from '../format'
 import { useMoney } from '../money'
@@ -137,9 +137,12 @@ export default function PortfolioPage({ reload, onOpenPlan, onNewPlan }: Props):
   }
 
   const errors = (sources ?? []).filter((s) => s.error)
-  const colorOf = (key: string, i: number) => (key === 'cash' ? cssColor('chart-neutral') : key === 'reserve' ? cssColor('chart-grid-strong') : categoryColor(i))
+  // Sechs Reihenfarben in fester Reihenfolge, ab dem 7. Coin die Farbe von „Sonstige“ (nie zyklisch)
+  const colorOf = (key: string, i: number) => (key === 'cash' ? cssColor('chart-neutral') : key === 'reserve' ? cssColor('chart-grid-strong') : key === OTHERS_KEY || i >= MAX_SERIES ? cssColor('chart-other') : categoryColor(i))
   const order = whole ? w.rows.map((r) => r.coin) : p ? p.rows.map((r) => r.coin) : []
-  const color = (key: string) => colorOf(key, order.indexOf(key) >= 0 ? order.indexOf(key) : order.length + Object.keys(targets).indexOf(key))
+  // Coins nur im Ziel bekommen die Farben hinter den vorhandenen (wie groupOthers)
+  const extra = Object.keys(targets).filter((k) => k !== 'cash' && !order.includes(k))
+  const color = (key: string) => colorOf(key, order.indexOf(key) >= 0 ? order.indexOf(key) : order.length + extra.indexOf(key))
   const istSlices = whole ? w.ist : p?.ist ?? []
   const afterSlices = whole ? w.after : p?.after ?? []
   const gaps = p ? targetGaps(afterSlices, targets) : []
@@ -209,7 +212,7 @@ export default function PortfolioPage({ reload, onOpenPlan, onNewPlan }: Props):
                 options={[{ id: 'ist', label: tr('Ist', 'Now'), title: tr('So ist es heute', 'As it is today') }, { id: 'after', label: tr('Soll', 'Planned'), title: tr('Nachdem alle Pläne gelaufen sind', 'After all plans have run') }, { id: 'target', label: tr('Ziel', 'Target'), title: tr('Deine Wunsch-Aufteilung', 'Your desired allocation') }]} />}>
               {view === 'target'
                 ? <TargetEditor gaps={gaps} targets={targets} coins={order} onChange={saveTargets} color={color} hidden={hidden} eur={eur} onPlan={planFor} />
-                : <Donut slices={view === 'ist' ? istSlices : afterSlices} color={color} hidden={hidden} center={view === 'ist' ? tr('heute', 'today') : tr('nach allen Plänen', 'after all plans')} money={money} targets={targets} />}
+                : <Donut slices={groupOthers(view === 'ist' ? istSlices : afterSlices, order, othersLabel)} color={color} hidden={hidden} center={view === 'ist' ? tr('heute', 'today') : tr('nach allen Plänen', 'after all plans')} money={money} targets={targets} />}
               <p className="mt-3 text-xs text-ink-muted">{view === 'ist'
                 ? tr('Coins zum heutigen Kurs, Cash mit den Euro in offenen Kauforders.', 'Coins at today’s price, cash including euro in open buy orders.')
                 : view === 'after' ? tr('Als wären alle offenen und geplanten Orders ausgeführt: Euro wandern vom Cash zum Coin. Reserve bleibt unberührt.', 'As if all open and planned orders were filled: euro moves from cash to the coin. The reserve stays untouched.')
@@ -279,6 +282,9 @@ function Coverage({ p, money }: { p: NonNullable<ReturnType<typeof buildPortfoli
     </div>
   )
 }
+
+/** Name der zusammengefassten Scheibe ab dem 7. Coin */
+const othersLabel = (n: number) => tr(`Sonstige (${n} Coins)`, `Others (${n} coins)`)
 
 function Donut({ slices, color, hidden, center, money, targets = {}, plain }: { slices: PortfolioSlice[]; color: (key: string) => string; hidden: boolean; center: string; money: (n: number) => string; targets?: PortfolioTargets; plain?: boolean }) {
   const t = useChartTheme()
@@ -485,7 +491,7 @@ function TargetEditor({ gaps, targets, coins, onChange, color, hidden, eur, onPl
     set(k, 5)
     setAdd('')
   }
-  const slices = Object.entries(targets).map(([key, value]) => ({ key, label: key === 'cash' ? 'Cash' : key, value }))
+  const slices = groupOthers(Object.entries(targets).map(([key, value]) => ({ key, label: key === 'cash' ? 'Cash' : key, value })), coins, othersLabel)
   return (
     <div className="space-y-4">
       {slices.length > 0 && <Donut slices={slices} color={color} hidden={false} center={tr('Ziel', 'target')} money={() => ''} plain />}
