@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildPortfolio, buildWhole, cleanCashPots, cleanManual, cleanTargets, normalizeHoldings, draftValue, shares, targetGaps, targetSum, toEur, type PortfolioSource } from './portfolio'
+import { groupOthers, MAX_SERIES, OTHERS_KEY, buildPortfolio, buildWhole, cleanCashPots, cleanManual, cleanTargets, normalizeHoldings, draftValue, shares, targetGaps, targetSum, toEur, type PortfolioSource } from './portfolio'
 import type { DraftDto, PlanDto } from './ipc'
 
 const input = { side: 'buy' as const, priceStart: 60000, priceEnd: 50000, steps: 4, total: 400, spacing: 'linear' as const, curve: 'flat' as const, ratio: 1 }
@@ -190,5 +190,35 @@ describe('Gesamtes Portfolio', () => {
   it('übernimmt nur gültige eigene Einträge', () => {
     expect(cleanManual([{ id: 'a', place: ' Ledger ', coin: 'btc', amount: 0.5 }, { id: 'b', place: 'x', coin: 'B T C', amount: 1 }, { id: 'c', place: 'y', coin: 'ETH', amount: -1 }]))
       .toEqual([{ id: 'a', place: 'Ledger', coin: 'BTC', amount: 0.5 }])
+  })
+})
+
+describe('Diagramm: Sonstige ab dem 7. Coin', () => {
+  const coins = ['BTC', 'ETH', 'SOL', 'ADA', 'DOT', 'XRP', 'LINK', 'AVAX']
+  const slices = [...coins.map((c, i) => ({ key: c, label: c, value: 100 - i * 10 })), { key: 'cash', label: 'Cash', value: 50 }, { key: 'reserve', label: 'Reserve', value: 20 }]
+  const label = (n: number) => `Sonstige (${n})`
+  it('bis sechs Coins bleibt alles einzeln', () => {
+    const six = slices.filter((s) => !['LINK', 'AVAX'].includes(s.key))
+    expect(groupOthers(six, coins, label)).toBe(six)
+  })
+  it('ab dem 7. Coin eine Scheibe „Sonstige“, Cash und Reserve bleiben', () => {
+    const g = groupOthers(slices, coins, label)
+    expect(g.map((s) => s.key)).toEqual(['BTC', 'ETH', 'SOL', 'ADA', 'DOT', 'XRP', OTHERS_KEY, 'cash', 'reserve'])
+    expect(g.filter((s) => s.key !== OTHERS_KEY && s.key !== 'cash' && s.key !== 'reserve')).toHaveLength(MAX_SERIES)
+    const others = g.find((s) => s.key === OTHERS_KEY)!
+    expect(others.label).toBe('Sonstige (2)')
+    expect(others.value).toBe(40 + 30)
+    // Summe bleibt gleich, nichts geht verloren
+    expect(g.reduce((a, s) => a + s.value, 0)).toBe(slices.reduce((a, s) => a + s.value, 0))
+  })
+  it('richtet sich nach der Farbreihenfolge, nicht nach der Lage in der Torte', () => {
+    const order = ['AVAX', ...coins.filter((c) => c !== 'AVAX')]
+    const g = groupOthers(slices, order, label)
+    expect(g.some((s) => s.key === 'AVAX')).toBe(true)
+    expect(g.some((s) => s.key === 'XRP' || s.key === 'LINK')).toBe(false)
+  })
+  it('Coins außerhalb der Reihenfolge (nur im Ziel) zählen hinten an', () => {
+    const g = groupOthers(slices, coins.slice(0, 2), label)
+    expect(g.filter((s) => s.key !== 'cash' && s.key !== 'reserve').map((s) => s.key)).toEqual(['BTC', 'ETH', 'SOL', 'ADA', 'DOT', 'XRP', OTHERS_KEY])
   })
 })

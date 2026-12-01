@@ -130,4 +130,19 @@ describe('Sicherungen vor dem Senden', () => {
     expect(ok.ok).toBe(true)
     await call('settings:save', { minOrderEur: 10 })
   })
+
+  it('Testlauf (FEHU_TEST_DATEN): weder Senden noch Probelauf, nichts geht zur Börse', async () => {
+    posted.length = 0
+    vi.stubEnv('FEHU_TEST_DATEN', '/tmp/fehu-orders-testlauf')
+    try {
+      for (const validate of [false, true]) {
+        const r = await send(lv(2, 49000, 0.0004), { validate })
+        expect(r.ok).toBe(false)
+        expect(r.error).toMatch(/Testlauf/)
+      }
+      expect(posted).toHaveLength(0)
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
 })

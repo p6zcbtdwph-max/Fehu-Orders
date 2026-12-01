@@ -106,6 +106,18 @@ npm run lint
 npm run dist       # unsignierte .dmg
 ```
 
+### Testlauf mit eigenem Datenordner
+
+```bash
+FEHU_TEST_DATEN="$PWD/.testdaten" npm run dev
+```
+
+`FEHU_TEST_DATEN=<Ordner>` (wie in den anderen Fehu-Apps) lenkt `userData` gleich beim Start in diesen Ordner um (`src/main/testdaten.ts`, als erstes Modul geladen). Pläne, Einstellungen, Protokoll und Chromium-Daten landen dort, der echte Ordner `~/Library/Application Support/fehu-orders` bleibt unberührt. Der macOS-Schlüsselbund wird nicht gefragt: Statt `safeStorage` gilt ein Testtresor, der nur eigene Testdateien lesen kann, und Chromium läuft mit `--use-mock-keychain`. Im Testlauf sendet die App keine Orders, auch keinen Probelauf. Öffentliche Kurse und Paare fragt sie weiter bei der Börse ab.
+
+### Anzeigegröße
+
+Menü „Darstellung“ mit 90 / 100 / 110 / 120 % und ⌘+ / ⌘− / ⌘0 (ersetzt das Zoom-Menü von Electron). Die Stufe steht in `userData/anzeigegroesse.json`, der Hauptprozess setzt sie nach jedem Laden mit `setZoomFactor`. Einstellungen › Anzeige zeigt dieselbe Stufe.
+
 Bei jedem Pull Request laufen Typprüfung, Lint und Tests automatisch auf GitHub („Prüfung“, `.github/workflows/pruefung.yml`). Nur mit grünem Haken mergen.
 
 ## Aufbau
@@ -117,8 +129,10 @@ Bei jedem Pull Request laufen Typprüfung, Lint und Tests automatisch auf GitHub
 | `src/main/exchange.ts` | Gemeinsame Schnittstelle aller Börsen |
 | `src/main/kraken.ts`, `bitvavo.ts`, `coinbase.ts` | Anbindung je Börse: Signatur, Paare, Kurs, Guthaben, Orders, Stornieren |
 | `src/main/store.ts` | Schlüssel (Schlüsselbund), Einstellungen, Pläne, Entwürfe, Protokoll, Ausführungsbuch |
-| `src/main/index.ts` | Fenster, IPC und der eine Sendeweg `runSend` (Regeln, Obergrenze, Touch ID, frischer Kurs, Senden, Protokoll) |
+| `src/main/testdaten.ts` | Test-Daten-Schalter `FEHU_TEST_DATEN`: Datenordner umlenken, Testtresor statt Schlüsselbund |
+| `src/main/anzeige.ts` | Anzeigegröße für das Menü „Darstellung“ |
+| `src/main/index.ts` | Fenster, Menü, IPC und der eine Sendeweg `runSend` (Regeln, Obergrenze, Touch ID, frischer Kurs, Senden, Protokoll) |
 | `src/renderer/src/pages` | Planer, Entwürfe, Offene Orders, Protokoll, Schlüssel, Einstellungen |
 | `src/renderer/src/pages/planner` | Teile des Planers: Ergebnis (Chart, Tabelle), Prüfungen, Fenster, Verteilung, Vorlagen, Paar, Börsendaten |
 | `src/renderer/src/components/Hint.tsx` | Erklärungen, die sich mit „Verstanden“ einklappen lassen |
-| `src/renderer/src/components/ui`, `assets/index.css`, `tailwind.config.js` | aus dem FF Lifemanager übernommen |
+| `src/renderer/src/components/bausteine`, `assets/index.css`, `tailwind.config.js` | aus dem FF Lifemanager übernommen |

@@ -55,3 +55,6 @@ ui-check/
 # Aussortiertes zum Prüfen
 _aufraeumen/
 layout-probe/
+
+# Testlauf-Daten (FEHU_TEST_DATEN)
+.testdaten/

@@ -12,6 +12,7 @@ export const electronMock = {
   ipcMain: { handle: (ch: string, fn: any) => handlers.set(ch, fn) },
   BrowserWindow: class { static getAllWindows() { return [] } },
   clipboard: { text: '', writeText(t: string) { this.text = t } },
+  Menu: { setApplicationMenu: () => {}, buildFromTemplate: (t: unknown) => t },
   dialog: {}, Notification: class { static isSupported() { return false } }, session: {}, shell: {},
   systemPreferences: { canPromptTouchID: () => false },
 }

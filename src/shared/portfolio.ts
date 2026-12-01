@@ -317,6 +317,30 @@ export function buildPortfolio(sources: PortfolioSource[], pots: CashPot[], opts
   }
 }
 
+/** Höchstens so viele Coins bekommen eine eigene Diagrammfarbe (Fehu Design, chart.*: sechs Reihen, nie zyklisch) */
+export const MAX_SERIES = 6
+/** Schlüssel der zusammengefassten Scheibe ab dem 7. Coin */
+export const OTHERS_KEY = 'others'
+/** Feste Scheiben, die nie in „Sonstige“ wandern */
+const FIXED_KEYS = new Set(['cash', 'reserve'])
+
+/**
+ * Ab dem 7. Coin „Sonstige“ statt sich wiederholender Farben (Fehu Design, 03 Bausteine.md › Diagramm).
+ * Die ersten sechs Coins in `order` (dieselbe Reihenfolge wie die Farben) bleiben einzeln, alle weiteren
+ * Coins werden zu einer Scheibe hinter den Coins zusammengefasst. Cash und Reserve bleiben, wie sie sind.
+ */
+export function groupOthers(slices: PortfolioSlice[], order: string[], label: (count: number) => string, max = MAX_SERIES): PortfolioSlice[] {
+  const coins = slices.filter((s) => !FIXED_KEYS.has(s.key))
+  // Coins, die nicht in der Reihenfolge stehen (nur im Ziel), zählen in ihrer Lage hinten an
+  const extra = coins.filter((s) => !order.includes(s.key)).map((s) => s.key)
+  const rank = (key: string) => (order.includes(key) ? order.indexOf(key) : order.length + extra.indexOf(key))
+  const rest = coins.filter((s) => rank(s.key) >= max)
+  if (!rest.length) return slices
+  const kept = coins.filter((s) => rank(s.key) < max)
+  const others: PortfolioSlice = { key: OTHERS_KEY, label: label(rest.length), value: sum(rest.map((s) => s.value)) }
+  return [...kept, others, ...slices.filter((s) => FIXED_KEYS.has(s.key))]
+}
+
 /** Anteile in Prozent (0–100) einer Torte */
 export function shares(slices: PortfolioSlice[]): Record<string, number> {
   const total = sum(slices.map((s) => s.value))

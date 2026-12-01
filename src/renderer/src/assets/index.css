@@ -11,6 +11,7 @@
   --chart-4: var(--fd-chart-4); --chart-5: var(--fd-chart-5); --chart-6: var(--fd-chart-6);
   --chart-good: var(--fd-success-solid); --chart-warning: var(--fd-warning-solid);
   --chart-critical: var(--fd-danger-solid); --chart-neutral: var(--fd-chart-neutral);
+  --chart-other: var(--fd-chart-axis); /* „Sonstige“ ab dem 7. Coin */
   --chart-text: var(--fd-chart-axis); --chart-grid: var(--fd-chart-grid); --chart-grid-strong: var(--fd-line-strong);
   --chart-surface: var(--fd-surface); --chart-sunken: var(--fd-sunken); --chart-border: var(--fd-line);
   --chart-ink: var(--fd-ink); --chart-cursor: var(--fd-line-strong); --chart-empty: var(--fd-line);
@@ -192,7 +193,7 @@
     @apply text-2xl font-semibold tabular-nums text-ink;
   }
 
-  /* ── Dialog-Baustein (components/ui/Modal.tsx) ── */
+  /* ── Dialog-Baustein (components/bausteine/Modal.tsx) ── */
   .modal-sm { @apply w-full max-w-sm; }
   .modal-md { @apply w-full max-w-md; }
   .modal-lg { @apply w-full max-w-xl; }
@@ -212,7 +213,7 @@
     @apply sticky bottom-0 -mx-6 -mb-5 mt-6 border-t border-line-soft bg-surface px-6 py-4;
   }
 
-  /* ── Auswahlfelder und Häkchen (components/ui/Field.tsx) ── */
+  /* ── Auswahlfelder und Häkchen (components/bausteine/Auswahl.tsx, Haken.tsx) ── */
   .select {
     @apply input appearance-none bg-no-repeat pr-8;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
@@ -289,6 +290,15 @@
 }
 
 /* Modal fade + scale-in */
+/* Toast (components/bausteine/Toast.tsx): kurz von unten einblenden */
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+.toast-enter {
+  animation: toast-in var(--motion) var(--ease) both;
+}
+
 @keyframes modal-enter {
   from { opacity: 0; transform: scale(0.95) translateY(6px); }
   to   { opacity: 1; transform: scale(1) translateY(0);      }
@@ -489,10 +499,11 @@ p, li, dd, blockquote { hyphens: auto; }
   input.input-sm, select.input-sm { @apply h-control-sm py-0; }
   .segmented-item { @apply h-6 py-0; }
   .segmented-md { @apply h-8 py-0; }
-  /* Text-Knopf ohne Fläche, z. B. „Alle anzeigen“ oder „Bearbeiten“ in Karten */
+  /* Knopf art="link" (Fehu Design, 03 Bausteine.md › Knopf): Schrift gold-ink, unterstrichen, Fokusring.
+     Steht im Text, z. B. „Zu den Einstellungen“ oder „Alle anzeigen“ im Kartenkopf. */
   .btn-link {
-    @apply inline-flex items-center gap-1 rounded-md text-xs font-medium text-accent-fg hover:underline
-      focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/40;
+    @apply inline-flex items-center gap-1 rounded-sm text-xs font-medium text-accent-fg underline decoration-1 underline-offset-2
+      transition-colors hover:decoration-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/40;
   }
   /* Auswahl-Chip als Knopf (gleich wie chipClass, aus = Standard) */
   /* Sterne-Bewertung (v1.68): ein Stern = ein Knopf, aria-pressed = gefüllt */
@@ -500,6 +511,8 @@ p, li, dd, blockquote { hyphens: auto; }
     @apply inline-flex items-center justify-center rounded-md text-track transition-colors hover:text-accent;
     min-height: 24px; min-width: 24px;
   }
+  /* Gefülltes Symbol im Knopf (Stern auf der Watchlist) */
+  .symbol-gefuellt svg { fill: currentColor; }
   .btn-star[aria-pressed="true"] { @apply text-accent hover:text-accent-hover; }
   /* Farbwahl (v1.68): runder Farbpunkt, gewählt = Ring */
   .btn-swatch {
@@ -509,11 +522,6 @@ p, li, dd, blockquote { hyphens: auto; }
   /* Schalter-Zeile in Formularen (v1.68): Haken + Text, ganze Zeile klickbar */
   .btn-switch {
     @apply inline-flex items-center gap-3 rounded-lg text-left;
-  }
-  /* Leiser Textknopf (v1.68): wie btn-link, aber grau, z. B. „Erledigte zeigen“ */
-  .btn-quiet {
-    @apply inline-flex items-center gap-1 rounded-md text-xs font-medium text-ink-muted transition-colors hover:text-ink
-      focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/40;
   }
   .btn-chip {
     @apply inline-flex h-7 items-center gap-1 rounded-full border border-line bg-surface px-2.5 text-xs font-medium text-ink-muted transition-colors
@@ -525,7 +533,7 @@ p, li, dd, blockquote { hyphens: auto; }
     @apply card card-link flex flex-col gap-2 p-4;
   }
 
-  /* ── Abzeichen (v1.64 als Klasse, Baustein: components/ui/Badge.tsx) ── */
+  /* ── Abzeichen (v1.64 als Klasse, Baustein: components/bausteine/Badge.tsx) ── */
   .badge {
     @apply inline-flex flex-shrink-0 items-center gap-1 rounded-full border border-line bg-sunken px-2 py-0.5 text-xs font-medium tabular-nums text-ink-muted;
   }
