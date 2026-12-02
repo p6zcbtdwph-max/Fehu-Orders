@@ -8,6 +8,8 @@ import { localDate } from '../shared/dates'
 import { join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Kraken } from './kraken'
+import { startMcpSocket } from './mcp-socket'
+import { erstelleMcpTools } from './mcp-tools'
 import { Bitvavo } from './bitvavo'
 import { Coinbase } from './coinbase'
 import type { ClosedOrder, Credentials, Exchange, PairInfo } from './exchange'
@@ -175,9 +177,11 @@ function handle(channel: string, fn: (...args: any[]) => any): void {
 /** Börsen, für die irgendein Schlüssel hinterlegt ist (Nur-Lese oder Handel) */
 const connected = (): ExchangeId[] => EXCHANGE_IDS.filter((ex) => hasRole(ex, 'read') || hasRole(ex, 'trade'))
 
+/** Welche Schlüssel je Börse da sind (nur ja/nein, nie der Schlüssel selbst) */
+const keyRoles = (): KeyStatusDto['roles'] => Object.fromEntries(EXCHANGE_IDS.map((id) => [id, { read: hasRole(id, 'read'), trade: hasRole(id, 'trade'), tradeTemporary: tradeKeyInMemory(id) }])) as KeyStatusDto['roles']
 handle('key:status', (): KeyStatusDto => {
   const ex = activeEx()
-  const roles = Object.fromEntries(EXCHANGE_IDS.map((id) => [id, { read: hasRole(id, 'read'), trade: hasRole(id, 'trade'), tradeTemporary: tradeKeyInMemory(id) }])) as KeyStatusDto['roles']
+  const roles = keyRoles()
   const keys = Object.fromEntries(EXCHANGE_IDS.map((id) => [id, roles[id].read || roles[id].trade])) as Record<ExchangeId, boolean>
   return { hasKey: keys[ex], encryption: tresor().isEncryptionAvailable(), touchId: touchIdAvailable(), exchange: ex, keys, roles, tradeKeyMode: getSettings().tradeKeyMode }
 })
@@ -403,7 +407,8 @@ handle('plans:status', () => computeStatuses())
  * Portfolio: alle Börsen, auf denen es Pläne, Entwürfe oder einen Schlüssel gibt, nicht nur die gewählte.
  * Fällt eine Börse aus, kommen die anderen trotzdem, die ausgefallene meldet ihren Fehler.
  */
-handle('portfolio', async (): Promise<PortfolioSource[]> => {
+handle('portfolio', () => portfolioSources())
+async function portfolioSources(): Promise<PortfolioSource[]> {
   const keys = connected()
   const allPlans = getPlans()
   const allDrafts = getDrafts().filter((d) => d.status === 'draft')
@@ -457,13 +462,13 @@ handle('portfolio', async (): Promise<PortfolioSource[]> => {
     if (errors.length) out.error = `${exchangeName(ex)}: ${errors[0]}`
     return out
   }))
-})
+}
 /**
  * Haltefrist: alle bekannten Ausführungen der aktiven Börse mit Datum (aus dem Ausführungsbuch) plus selbst eingetragene Käufe.
  * Orders ohne Ausführungsdatum fehlen hier absichtlich: Ein falsches, zu frühes Datum würde zu viel als steuerfrei zeigen.
  */
-handle('tax:events', (): LotEvent[] => {
-  const ex = activeEx()
+handle('tax:events', () => taxEvents(activeEx()))
+function taxEvents(ex: ExchangeId): LotEvent[] {
   const coinOf = new Map(getPlans().filter((p) => exchangeOf(p) === ex).map((p) => [p.userref, p.pairName.split('/')[0]]))
   const fills: LotEvent[] = getFillBook(ex).orders.flatMap((o): LotEvent[] => {
     const coin = coinOf.get(o.userref)
@@ -474,7 +479,7 @@ handle('tax:events', (): LotEvent[] => {
     return at === null ? [] : [{ coin: l.coin, side: 'buy', volume: l.volume, at, source: 'manual' }]
   })
   return [...fills, ...manual]
-})
+}
 handle('drafts', () => getDrafts().filter((d) => exchangeOf(d) === activeEx()))
 // Beim Speichern wird ein ausgelöster Kursalarm wieder scharf
 handle('draft:save', (d: DraftDto) => saveDraft({ ...d, exchange: isExchangeId(d.exchange) ? d.exchange : activeEx(), alarmFiredAt: undefined }))
@@ -992,13 +997,39 @@ handle('anzeige:setzen', (f: unknown) => {
   return anzeigegroesseSetzen(f)
 })
 
+// ── Claude Desktop (MCP), Stufe 1: nur Lesen ──
+// Dieselben Funktionen wie für die Oberfläche. Kein Werkzeug sendet, storniert oder ändert Orders.
+export const mcpWerkzeuge = erstelleMcpTools({
+  appVersion: app.getVersion?.() ?? '0.0.0',
+  settings: () => getSettings(),
+  activeExchange: () => activeEx(),
+  keys: () => keyRoles(),
+  plans: () => getPlans(),
+  drafts: () => getDrafts(),
+  templates: () => getTemplates(),
+  log: () => getLog(),
+  taxEvents: (ex) => taxEvents(ex),
+  planStatus: (ex) => computeStatuses(ex),
+  balances: (ex) => clientFor(ex).balances(),
+  available: (ex) => clientFor(ex).available(),
+  openOrders: (ex) => clientFor(ex).openOrders(),
+  pairs: (ex) => pairsFor(ex),
+  lastPrices: (ex, ids) => clientFor(ex).lastPrices(ids),
+  portfolio: () => portfolioSources(),
+})
+
+/** Vom Claude-Vermittler im Hintergrund gestartet (open -g … --args --hintergrund): ohne Fenster hochkommen */
+const imHintergrund = process.argv.includes('--hintergrund')
+
 app.whenReady().then(() => {
   applyLanguage()
   menueSetzen()
   // Das Fenster braucht keine Kamera, kein Mikrofon, keinen Standort usw.
   session.defaultSession.setPermissionRequestHandler((_wc, _perm, cb) => cb(false))
   session.defaultSession.setPermissionCheckHandler(() => false)
-  createWindow()
+  if (!imHintergrund) createWindow()
+  startMcpSocket({ userData: app.getPath('userData'), appVersion: app.getVersion(), onQuit: (fn) => app.on('will-quit', fn), tools: mcpWerkzeuge })
+    .catch((e) => console.error('MCP-Socket', e))
   setTimeout(pollFills, 10_000)
   setInterval(pollFills, 60_000)
   setTimeout(pollAlarms, 15_000)
