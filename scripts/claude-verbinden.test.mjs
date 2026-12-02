@@ -13,7 +13,8 @@ function zuhause({ app = true, vermittler = true } = {}) {
   const appPfad = join(home, 'Documents', 'KI', 'Fehu Orders', 'dist', 'mac-arm64', 'Fehu Orders.app')
   if (app) mkdirSync(join(appPfad, 'Contents', 'Resources', 'mcp'), { recursive: true })
   if (app && vermittler) writeFileSync(join(appPfad, VERMITTLER), '')
-  return { home, appPfad, datei: konfigDatei(home) }
+  // Nur Orte im Test-Zuhause, nie eine echte App unter /Applications
+  return { home, appPfad, datei: konfigDatei(home), orte: [join(home, 'Applications', 'Fehu Orders.app'), appPfad] }
 }
 
 describe('claude-verbinden', () => {
@@ -38,11 +39,11 @@ describe('claude-verbinden', () => {
   })
 
   it('legt vorher eine Sicherung an, schreibt atomar und trägt mit --entfernen wieder aus', () => {
-    const { home, appPfad, datei } = zuhause()
+    const { home, appPfad, datei, orte } = zuhause()
     mkdirSync(join(datei, '..'), { recursive: true })
     const alt = JSON.stringify({ mcpServers: { 'fehu-lifemanager': { command: 'l' } } })
     writeFileSync(datei, alt)
-    const r = verbinden({ home, node: NODE, jetzt: new Date('2026-12-02T10:00:00Z') })
+    const r = verbinden({ home, orte, node: NODE, jetzt: new Date('2026-12-02T10:00:00Z') })
     expect(r.ok).toBe(true)
     expect(readFileSync(r.sicherung, 'utf8')).toBe(alt)
     const neu = JSON.parse(readFileSync(datei, 'utf8'))
@@ -59,16 +60,23 @@ describe('claude-verbinden', () => {
     const a = zuhause()
     mkdirSync(join(a.datei, '..'), { recursive: true })
     writeFileSync(a.datei, '{kaputt')
-    expect(verbinden({ home: a.home, node: NODE }).ok).toBe(false)
+    expect(verbinden({ home: a.home, orte: a.orte, node: NODE }).ok).toBe(false)
     expect(readFileSync(a.datei, 'utf8')).toBe('{kaputt')
 
     const b = zuhause({ app: false })
-    expect(verbinden({ home: b.home, node: NODE }).ok).toBe(false)
+    expect(verbinden({ home: b.home, orte: b.orte, node: NODE }).ok).toBe(false)
     expect(existsSync(b.datei)).toBe(false)
 
     const c = zuhause({ vermittler: false })
-    const r = verbinden({ home: c.home, node: NODE })
+    const r = verbinden({ home: c.home, orte: c.orte, node: NODE })
     expect(r.ok).toBe(false)
     expect(r.meldungen[0]).toContain('zu alt')
+  })
+
+  it('nimmt die App mit Claude-Schnittstelle, auch wenn vorne noch eine alte Kopie liegt', () => {
+    const { home, appPfad, datei, orte } = zuhause()
+    mkdirSync(orte[0], { recursive: true }) // alte App ohne Vermittler
+    expect(verbinden({ home, orte, node: NODE }).ok).toBe(true)
+    expect(JSON.parse(readFileSync(datei, 'utf8')).mcpServers[EINTRAG_NAME].args[0]).toBe(join(appPfad, VERMITTLER))
   })
 })

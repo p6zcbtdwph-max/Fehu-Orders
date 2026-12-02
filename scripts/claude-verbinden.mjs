@@ -62,7 +62,7 @@ export function konfigDatei(home = homedir()) {
 
 /**
  * Trägt ein oder aus. Gibt { ok, meldungen, sicherung? } zurück, wirft nie.
- * opts: home, entfernen, node, jetzt (für Tests)
+ * opts: home, entfernen, node, jetzt, orte (für Tests)
  */
 export function verbinden(opts = {}) {
   const home = opts.home ?? homedir()
@@ -82,9 +82,15 @@ export function verbinden(opts = {}) {
   if (opts.entfernen) {
     neu = ohneEintrag(alt)
   } else {
-    const app = appOrte(home).find((p) => existsSync(p))
-    if (!app) return { ok: false, meldungen: ['Fehu Orders.app nicht gefunden (/Applications, ~/Applications oder der Build-Ordner). Bitte erst über den Launcher installieren.'] }
-    if (!existsSync(join(app, VERMITTLER))) return { ok: false, meldungen: ['Die installierte App ist zu alt (ohne Claude-Schnittstelle). Bitte erst über den Launcher aktualisieren.'] }
+    // Die erste App mit Claude-Schnittstelle; liegt irgendwo noch eine alte Kopie, stört sie nicht
+    const orte = opts.orte ?? appOrte(home)
+    const app = orte.find((p) => existsSync(join(p, VERMITTLER)))
+    if (!app) {
+      const alt = orte.some((p) => existsSync(p))
+      return { ok: false, meldungen: [alt
+        ? 'Die installierte App ist zu alt (ohne Claude-Schnittstelle). Bitte erst über den Launcher aktualisieren.'
+        : 'Fehu Orders.app nicht gefunden (/Applications, ~/Applications oder der Build-Ordner). Bitte erst über den Launcher installieren.'] }
+    }
     neu = mitEintrag(alt, app, opts.node ?? nodePfad())
     meldungen.push(`App: ${app}`)
   }
