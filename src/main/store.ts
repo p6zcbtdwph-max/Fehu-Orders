@@ -5,6 +5,7 @@ import { app } from 'electron'
 import { tresor } from './testdaten'
 import { copyFileSync, existsSync, readFileSync, renameSync, writeFileSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
+import { AsyncLocalStorage } from 'node:async_hooks'
 import type { ClosedOrder, Credentials } from './exchange'
 import { EXCHANGE_IDS, exchangeOf, isExchangeId, type ExchangeId } from '../shared/exchanges'
 import { cleanManualLots, type ManualLot } from '../shared/holding-period'
@@ -17,6 +18,19 @@ import { langFromLocale, tr, type Lang } from '../shared/i18n'
 import { cleanCashPots, cleanManual, cleanTargets, type CashPot, type ManualHolding, type PortfolioTargets } from '../shared/portfolio'
 
 const file = (name: string) => join(app.getPath('userData'), name)
+
+/**
+ * Lese-Sperre für Claude Desktop (MCP): Ein lesendes Werkzeug läuft in nurLesend(). Alles, was es dabei
+ * anstößt, auch über await hinweg, schreibt nichts auf die Festplatte (wie ein Savepoint, der immer
+ * zurückgerollt wird). Aufrufe aus dem App-Fenster laufen außerhalb und sind nicht betroffen.
+ */
+const leseSperre = new AsyncLocalStorage<true>()
+export const nurLesend = <T>(fn: () => T): T => leseSperre.run(true, fn)
+export const istNurLesend = (): boolean => leseSperre.getStore() === true
+/** Für Änderungen an Schlüsseln und IP-Adressen: im Lesemodus ein Fehler, nie still */
+function schreibenPruefen(): void {
+  if (istNurLesend()) throw new Error('Read-only call must not change data')
+}
 
 /**
  * Je Börse und Rolle eine eigene verschlüsselte Datei. Der Handels-Schlüssel behält den alten Namen
@@ -33,6 +47,7 @@ const memoryKeys = new Map<ExchangeId, Credentials>()
  * Dabei wird ein älterer Handels-Schlüssel auf der Festplatte gelöscht, damit keiner zurückbleibt.
  */
 export function saveCredentials(c: Credentials, ex: ExchangeId = 'kraken', role: KeyRole = 'trade', opts: { memoryOnly?: boolean } = {}): void {
+  schreibenPruefen()
   if (role === 'trade' && opts.memoryOnly) {
     memoryKeys.set(ex, { key: c.key, secret: c.secret })
     const f = keyFile(ex, 'trade')
@@ -62,6 +77,7 @@ export const tradeKeyInMemory = (ex: ExchangeId): boolean => memoryKeys.has(ex)
 
 /** Handels-Schlüssel von der Festplatte in den Arbeitsspeicher holen und die Datei löschen (Modus ohne Festplatte) */
 export function moveTradeKeyToMemory(ex: ExchangeId): boolean {
+  schreibenPruefen()
   if (memoryKeys.has(ex)) return false
   const c = loadCredentials(ex, 'trade')
   if (!c) return false
@@ -71,6 +87,7 @@ export function moveTradeKeyToMemory(ex: ExchangeId): boolean {
 
 /** Löscht einen Schlüssel (Datei und Arbeitsspeicher). Gibt zurück, ob einer da war. */
 export function clearCredentials(ex: ExchangeId = 'kraken', role: KeyRole = 'trade'): boolean {
+  schreibenPruefen()
   let had = false
   if (role === 'trade' && memoryKeys.delete(ex)) had = true
   for (const f of [keyFile(ex, role), `${keyFile(ex, role)}.tmp`]) {
@@ -84,6 +101,7 @@ export function clearCredentials(ex: ExchangeId = 'kraken', role: KeyRole = 'tra
 
 /** Notfall-Knopf: alle Schlüssel aller Börsen löschen. Gibt zurück, welche da waren. */
 export function clearAllCredentials(): { exchange: ExchangeId; roles: KeyRole[] }[] {
+  schreibenPruefen()
   const out: { exchange: ExchangeId; roles: KeyRole[] }[] = []
   for (const ex of EXCHANGE_IDS) {
     const roles = KEY_ROLES.filter((role) => clearCredentials(ex, role))
@@ -96,6 +114,7 @@ export function clearAllCredentials(): { exchange: ExchangeId; roles: KeyRole[] 
 const ipFile = () => file('home-ip.bin')
 
 export function saveHomeIps(ips: HomeIp[]): void {
+  schreibenPruefen()
   if (!tresor().isEncryptionAvailable()) throw new Error(tr('Der Schlüsselbund ist nicht verfügbar. Die IP-Adresse wird nicht unverschlüsselt gespeichert.', 'The macOS keychain is not available. The IP address is never stored unencrypted.'))
   const f = ipFile()
   if (!ips.length) {
@@ -173,6 +192,8 @@ export interface PlanRecord {
  * bleibt die alte Datei vollständig. Der vorige Stand liegt zusätzlich als .bak daneben.
  */
 export function writeJson(name: string, data: unknown, pretty = true): void {
+  // Lesendes Werkzeug (Claude Desktop): Änderungen werden verworfen, die Datei bleibt, wie sie ist
+  if (istNurLesend()) return
   const f = file(name)
   const tmp = `${f}.tmp`
   writeFileSync(tmp, JSON.stringify(data, null, pretty ? 2 : undefined))
@@ -202,6 +223,10 @@ function readJson<T>(name: string, fallback: T): T {
   try {
     return parseFile(f, fallback)
   } catch {
+    // Beim Lesen für Claude nichts umbenennen oder zurückkopieren: nur die Reserve lesen
+    if (istNurLesend()) {
+      try { return existsSync(`${f}.bak`) ? parseFile(`${f}.bak`, fallback) : fallback } catch { return fallback }
+    }
     try { renameSync(f, `${f}.defekt-${new Date().toISOString().replace(/[:.]/g, '-')}`) } catch { /* egal */ }
     if (existsSync(`${f}.bak`)) {
       try {
@@ -410,6 +435,7 @@ export function exportAll(): BackupData {
 
 /** Ersetzt Pläne, Entwürfe, Vorlagen, Einstellungen und Protokoll. Vorher wird der alte Stand im App-Ordner gesichert. */
 export function importAll(d: BackupData): string {
+  schreibenPruefen()
   const safety = file(`vor-wiederherstellung-${new Date().toISOString().replace(/[:.]/g, '-')}.json`)
   writeFileSync(safety, JSON.stringify(exportAll(), null, 2))
   writeJson('settings.json', cleanSettings(d.settings))
