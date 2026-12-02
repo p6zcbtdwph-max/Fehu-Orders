@@ -15,7 +15,7 @@ import { join } from 'node:path'
 
 export const MCP_SOCKET_NAME = 'mcp.sock'
 /** Versionsnummer des Socket-Protokolls, damit der Vermittler alte Apps erkennt. */
-export const MCP_PROTOKOLL = 1
+export const MCP_PROTOKOLL = 2
 /** Größte Anfrage in Bytes; alles darüber ist kein sinnvoller Werkzeugaufruf. */
 const MAX_ZEILE = 1_000_000
 

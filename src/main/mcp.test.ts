@@ -57,6 +57,8 @@ function stand(): Record<string, string> {
   return out
 }
 
+const SCHREIBEN = ['orders_entwurf_anlegen', 'orders_entwurf_aendern', 'orders_entwurf_loeschen', 'orders_claude_aenderungen', 'orders_claude_rueckgaengig']
+
 const ALLE_AUFRUFE: [string, Record<string, unknown>][] = [
   ['orders_ueberblick', {}],
   ['orders_einstellungen', {}],
@@ -73,17 +75,21 @@ const ALLE_AUFRUFE: [string, Record<string, unknown>][] = [
 ]
 
 describe('Socket und Vermittler zusammen', () => {
-  it('listet nur lesende Werkzeuge mit Präfix orders_ und readOnlyHint', async () => {
+  it('listet lesende Werkzeuge mit readOnlyHint und die Entwurfs-Werkzeuge mit passenden Hinweisen, alle mit Präfix orders_', async () => {
     const { pfad } = await starte()
     const anfrage = vermittler.erstelleAppZugang({ socketPfad: pfad, starteApp: () => { throw new Error('darf nicht starten') } })
     const r = await vermittler.behandle({ jsonrpc: '2.0', id: 1, method: 'tools/list' }, anfrage)
     const namen = r.result.tools.map((t: any) => t.name)
-    expect(namen).toEqual(ALLE_AUFRUFE.map(([n]) => n))
+    expect(namen).toEqual([...ALLE_AUFRUFE.map(([n]) => n), ...SCHREIBEN])
     for (const t of r.result.tools) {
       expect(t.name.startsWith('orders_')).toBe(true)
-      expect(t.annotations).toEqual({ readOnlyHint: true })
       expect(t.inputSchema.type).toBe('object')
+      if (t.name === 'orders_entwurf_loeschen') expect(t.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: true })
+      else if (SCHREIBEN.includes(t.name) && t.name !== 'orders_claude_aenderungen') expect(t.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: false })
+      else expect(t.annotations).toEqual({ readOnlyHint: true })
     }
+    // Nichts zum Senden, Stornieren, für Pläne, Vorlagen, Einstellungen oder Schlüssel
+    expect(namen.filter((n: string) => /send|storn|cancel|plan_|vorlage|einstell|schluessel|key/.test(n) && !ALLE_AUFRUFE.some(([a]) => a === n))).toEqual([])
   })
 
   it('ruft ein Werkzeug über den Socket auf und meldet Fehler als isError', async () => {
@@ -123,7 +129,7 @@ describe('Socket und Vermittler zusammen', () => {
     expect(zeilen).toHaveLength(4) // die Benachrichtigung bekommt keine Antwort
     expect(nachId[1].result.serverInfo.name).toBe('fehu-orders')
     expect(nachId[2].result).toEqual({})
-    expect(nachId[3].result.tools.length).toBe(ALLE_AUFRUFE.length)
+    expect(nachId[3].result.tools.length).toBe(ALLE_AUFRUFE.length + SCHREIBEN.length)
     expect(JSON.parse(nachId[4].result.content[0].text)).toMatchObject({ app: 'Fehu Orders', plans: { kraken: 1 } })
   })
 
@@ -136,7 +142,7 @@ describe('Socket und Vermittler zusammen', () => {
       starteApp: () => { starts++; setTimeout(() => starte(ordner), 600) },
     })
     const r = await anfrage({ id: 1, methode: 'hallo' })
-    expect(r).toMatchObject({ ok: true, ergebnis: { app: 'Fehu Orders', schreiben: false } })
+    expect(r).toMatchObject({ ok: true, ergebnis: { app: 'Fehu Orders', schreiben: true } })
     expect(starts).toBe(1)
   })
 
@@ -174,7 +180,7 @@ describe('Socket-Regeln', () => {
     writeFileSync(join(ordner, 'leer'), '')
     const { s } = await starte(ordner)
     expect(s).not.toBeNull()
-    expect(await handleMcpRequest({ id: 7, methode: 'hallo' }, '1.2.3', mcpWerkzeuge)).toMatchObject({ id: 7, ok: true, ergebnis: { version: '1.2.3', schreiben: false } })
+    expect(await handleMcpRequest({ id: 7, methode: 'hallo' }, '1.2.3', mcpWerkzeuge)).toMatchObject({ id: 7, ok: true, ergebnis: { version: '1.2.3', schreiben: true } })
     expect(await handleMcpRequest({ id: 8, methode: 'loeschen' }, '1', mcpWerkzeuge)).toMatchObject({ id: 8, ok: false })
   })
 })

@@ -3,7 +3,7 @@
 // dafür verwaltet der macOS-Schlüsselbund, genau wie beim Lifemanager.
 import { app } from 'electron'
 import { tresor } from './testdaten'
-import { copyFileSync, existsSync, readFileSync, renameSync, writeFileSync, unlinkSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import type { ClosedOrder, Credentials } from './exchange'
@@ -451,4 +451,59 @@ export function importAll(d: BackupData): string {
     writeJson('fills.json', { books }, false)
   }
   return safety
+}
+
+// ── Claude Desktop (MCP), Stufe 2: Sicherung und Änderungsprotokoll ──
+
+/** Ordner für die Sicherungen vor Claudes Änderungen (im Datenordner) */
+export const CLAUDE_SICHERUNGEN = 'claude-sicherungen'
+/** So viele Sicherungen bleiben liegen, ältere werden entfernt */
+export const CLAUDE_SICHERUNGEN_MAX = 20
+
+/**
+ * Kopie aller JSON-Dateien des Datenordners (Pläne, Entwürfe, Einstellungen, Protokoll …) in
+ * claude-sicherungen/<Zeit>/. Schlüssel (.bin) gehören nicht dazu. Wirft bei jedem Fehler,
+ * dann schreibt Claude nichts. Gibt den Ordner zurück.
+ */
+export function claudeSicherungAnlegen(jetzt = new Date()): string {
+  schreibenPruefen()
+  const basis = file(CLAUDE_SICHERUNGEN)
+  const ziel = join(basis, jetzt.toISOString().replace(/[:.]/g, '-'))
+  mkdirSync(ziel, { recursive: true, mode: 0o700 })
+  for (const name of readdirSync(file('.'))) {
+    if (!name.endsWith('.json')) continue
+    copyFileSync(file(name), join(ziel, name))
+  }
+  // Nur die neuesten behalten (Ordnernamen sind ISO-Zeiten und sortieren richtig)
+  const alle = readdirSync(basis).sort()
+  for (const alt of alle.slice(0, Math.max(0, alle.length - CLAUDE_SICHERUNGEN_MAX))) {
+    try { rmSync(join(basis, alt), { recursive: true, force: true }) } catch { /* bleibt eben liegen */ }
+  }
+  return ziel
+}
+
+/** Ein Eintrag im Änderungsprotokoll: Stand vorher und nachher, damit Rückgängig geht */
+export interface ClaudeAenderung {
+  aufruf_id: string
+  zeit: string
+  werkzeug: string
+  entwurf_id: string
+  /** null = es gab den Entwurf vorher nicht (angelegt) */
+  vorher: DraftDto | null
+  /** null = danach gibt es ihn nicht mehr (gelöscht) */
+  nachher: DraftDto | null
+  rueckgaengig_am?: string
+}
+
+export function getClaudeAenderungen(): ClaudeAenderung[] {
+  return readJson<{ eintraege: ClaudeAenderung[] }>('claude-aenderungen.json', { eintraege: [] }).eintraege
+}
+
+/** Neueste zuerst, die letzten 500 */
+export function addClaudeAenderung(e: ClaudeAenderung): void {
+  writeJson('claude-aenderungen.json', { eintraege: [e, ...getClaudeAenderungen()].slice(0, 500) })
+}
+
+export function markClaudeRueckgaengig(aufrufId: string, at: string): void {
+  writeJson('claude-aenderungen.json', { eintraege: getClaudeAenderungen().map((e) => (e.aufruf_id === aufrufId ? { ...e, rueckgaengig_am: at } : e)) })
 }

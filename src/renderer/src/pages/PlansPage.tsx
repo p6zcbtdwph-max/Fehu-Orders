@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowLeft, Bell, BellRing, ChevronRight, Pencil, RefreshCw, Rocket, Send, Shield, Trash2, TrendingUp } from 'lucide-react'
+import { ArrowLeft, Bell, BellRing, Bot, ChevronRight, Pencil, RefreshCw, Rocket, Send, Shield, Trash2, TrendingUp } from 'lucide-react'
 import { api } from '../api'
 import OpenOrdersCard from '../components/OpenOrdersCard'
 import ArmZoneModal, { triggerText } from '../components/ArmZone'
@@ -136,6 +136,7 @@ export default function PlansPage({ hasKey, data, view, onView, onEditDraft, onP
                         <td className="min-w-[10rem] max-w-[18rem] [overflow-wrap:anywhere]">
                           <span className="font-medium text-ink">{entryTitle(e)}</span>
                           {e.name && <span className="block text-xs text-ink-muted">{e.pairName} {e.side === 'buy' ? tr('Kauf', 'buy') : tr('Verkauf', 'sell')}{e.draft?.scenario ? ` · ${e.draft.scenario}` : ''}</span>}
+                          {e.draft?.by === 'claude' && <span className="mt-1 inline-block"><Badge tone="accent">{tr('von Claude', 'by Claude')}</Badge></span>}
                         </td>
                         <td className="whitespace-nowrap"><StatusPill e={e} /></td>
                         <td className="text-sm">{progressText(e)}</td>
@@ -226,6 +227,7 @@ function DraftDetail({ d, entry, data, hasKey, onEdit, onNeedKey, onNotice }: {
 
   return (
     <>
+      {d.by === 'claude' && <p className="notice notice-info flex items-center gap-2"><Bot size={16} className="flex-shrink-0" />{tr('Diesen Entwurf hat Claude angelegt. Prüf Paar, Preise und Betrag, bevor du ihn sendest. Speicherst du ihn im Planer neu, gehört er dir und Claude kann ihn nicht mehr ändern.', 'Claude created this draft. Check pair, prices and amount before you send it. If you save it again in the planner, it is yours and Claude can no longer change it.')}</p>}
       {entry.wait?.kind === 'alarm' && <p className="notice notice-warning flex items-center gap-2"><BellRing size={16} className="flex-shrink-0" />{tr(`Der Kursalarm hat am ${dt(entry.wait.at)} ausgelöst: Der Kurs hat die erste Stufe erreicht. Prüfe den Entwurf und sende ihn, wenn er noch passt.`, `The price alert fired on ${dt(entry.wait.at)}: the price reached the first level. Check the draft and send it if it still fits.`)}</p>}
       <div className="grid grid-cols-2 gap-3 @lg:grid-cols-4">
         <Kpi label={tr('Paar', 'Pair')} value={`${d.pairName} ${d.side === 'buy' ? tr('Kauf', 'buy') : tr('Verkauf', 'sell')}`} />

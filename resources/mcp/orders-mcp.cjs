@@ -17,7 +17,7 @@ const path = require('node:path')
 const { spawn } = require('node:child_process')
 
 const SERVER_NAME = 'fehu-orders'
-const SERVER_VERSION = '1.0.0'
+const SERVER_VERSION = '2.0.0'
 const BUNDLE_ID = 'com.fehufinance.orders'
 const START_WARTEN_MS = 30000
 const ANTWORT_WARTEN_MS = 30000
@@ -113,11 +113,15 @@ function annotationen(art) {
 }
 
 const ANLEITUNG =
-  'Zugriff auf Fehu Orders, die App für gestaffelte Krypto-Orders (Kraken, Bitvavo, Coinbase). Diese Werkzeuge ' +
-  'lesen nur: Pläne, Entwürfe, Vorlagen, Einstellungen, Protokoll, Haltefrist und live bei der Börse Guthaben, ' +
-  'offene Orders, Plan-Status, Kurse und Portfolio. Sie senden, stornieren oder ändern nie Orders und geben nie ' +
-  'API-Schlüssel heraus. Orders sendet nur der Nutzer selbst in der App. Beträge in Euro, Zeiten in UTC (ISO) ' +
-  'oder Unix-Sekunden. Die Daten gehören dem Nutzer; erfinde nichts dazu und gib keine Anlageempfehlung.'
+  'Zugriff auf Fehu Orders, die App für gestaffelte Krypto-Orders (Kraken, Bitvavo, Coinbase). Lesen: Pläne, ' +
+  'Entwürfe, Vorlagen, Einstellungen, Protokoll, Haltefrist und live bei der Börse Guthaben, offene Orders, ' +
+  'Plan-Status, Kurse und Portfolio. Schreiben geht nur bei Entwürfen: Claude kann Entwürfe anlegen und die ' +
+  'eigenen, noch offenen Entwürfe ändern oder löschen. Die Entwürfe des Nutzers, Pläne, Einstellungen und ' +
+  'Schlüssel sind tabu. Nichts davon sendet etwas an eine Börse; senden kann nur der Nutzer selbst in der App. ' +
+  'Vor dem ersten Schreiben sichert die App die Daten. Löschen geht nur in zwei Schritten: Der erste Aufruf zeigt ' +
+  'eine Vorschau und einen Bestätigungscode. Zeig die Vorschau dem Nutzer und lösche erst nach seinem ' +
+  'ausdrücklichen Ja. Jede Änderung hat eine aufruf_id; orders_claude_rueckgaengig nimmt sie zurück. ' +
+  'Beträge in Euro, Zeiten in UTC. Die Daten gehören dem Nutzer; erfinde nichts dazu und gib keine Anlageempfehlung.'
 
 /** Beantwortet eine JSON-RPC-Nachricht von Claude. Gibt null zurück, wenn keine Antwort nötig ist. */
 async function behandle(nachricht, anfrage) {

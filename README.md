@@ -97,13 +97,18 @@ Jeder Text steht an seiner Stelle in beiden Sprachen: `tr('Speichern', 'Save')` 
 
 ## Claude Desktop (MCP)
 
-Claude Desktop kann Fehu Orders lesen, nach dem Fehu-MCP-Standard wie beim Lifemanager. Stufe 1: **nur Lesen**.
+Claude Desktop kann Fehu Orders lesen und **Entwürfe** anlegen, nach dem Fehu-MCP-Standard wie beim Lifemanager.
 
 - Einrichten: `scripts/claude-verbinden.command` doppelklicken (oder `node scripts/claude-verbinden.mjs`), danach Claude Desktop mit ⌘Q beenden und neu öffnen. Austragen: `node scripts/claude-verbinden.mjs --entfernen`. Vorher wird `claude_desktop_config.json` gesichert, andere Einträge bleiben.
 - Die laufende App öffnet `mcp.sock` in ihrem Datenordner (Rechte 600, kein Netzwerk). Der Vermittler `resources/mcp/orders-mcp.cjs` (landet in `Contents/Resources/mcp/`) reicht Claudes Anfragen dorthin weiter und startet die App bei Bedarf ohne Fenster (`--hintergrund`).
 - Der Vermittler läuft mit dem Node vom Mac, nicht mit dem Node in der App: Die Electron-Sperre `runAsNode` bleibt aus, damit sich kein fremdes Programm als Fehu Orders ausgeben und an die Schlüssel im Schlüsselbund kommen kann.
 - Werkzeuge (alle `orders_…`): Überblick, Einstellungen, Pläne, Plan-Status, Entwürfe, Vorlagen, Protokoll, Guthaben, offene Orders, Kurse, Portfolio, Haltefrist. Keines sendet, storniert oder ändert Orders, keines gibt Schlüssel oder IP-Adressen heraus.
 - Lesen hinterlässt nie Spuren: Werkzeuge laufen in `nurLesend()` (store.ts), was dabei geschrieben würde, wird verworfen.
+- Schreiben nur in Entwürfen, getrennt von deinen: `orders_entwurf_anlegen`, `orders_entwurf_aendern`, `orders_entwurf_loeschen`. Claudes Entwürfe tragen `by: 'claude'` und das Schild „von Claude“; nur solche, noch offene Entwürfe darf Claude ändern oder löschen. Deine Entwürfe, Pläne, Vorlagen, Einstellungen und Schlüssel sind tabu. Senden kann nur du in der App. Speicherst du einen Claude-Entwurf im Planer neu, gehört er dir.
+- Prüfungen wie im Planer (`buildLadder` mit Mindest-Orderwert), dazu: kein Kauf über / Verkauf unter dem aktuellen Kurs, höchstens 50 offene Claude-Entwürfe, keine Zonen oder eigenen Prozente.
+- Vor dem ersten Schreiben und danach höchstens alle 30 Minuten Kopie aller JSON-Dateien nach `claude-sicherungen/<Zeit>/` (die neuesten 20 bleiben). Scheitert sie, wird nicht geschrieben.
+- Jede Änderung: `aufruf_id`, Eintrag in `claude-aenderungen.json` und im Protokoll der App. `orders_claude_aenderungen` listet, `orders_claude_rueckgaengig` nimmt zurück (nur wenn der Entwurf seitdem unverändert ist).
+- Löschen in zwei Schritten: Vorschau mit Code, erst der zweite Aufruf mit Code löscht (10 Minuten, einmal, nur für denselben Entwurf).
 
 ## Entwicklung
 

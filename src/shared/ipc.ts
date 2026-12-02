@@ -178,6 +178,11 @@ export interface DraftDto {
   alarm?: boolean
   /** Zeitpunkt, an dem der Kursalarm ausgelöst hat (danach erst nach erneutem Speichern wieder) */
   alarmFiredAt?: string
+  /**
+   * 'claude' = von Claude Desktop angelegt (MCP). Nur solche offenen Entwürfe darf Claude ändern oder löschen.
+   * Speicherst du ihn selbst im Planer neu, fällt das Kennzeichen weg und er gehört dir.
+   */
+  by?: 'claude'
 }
 
 /** Ein Eintrag im Protokoll */
