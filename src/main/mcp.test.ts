@@ -146,6 +146,24 @@ describe('Socket und Vermittler zusammen', () => {
     expect(starts).toBe(1)
   })
 
+  it('die Werkzeugliste startet die App nie, sie kommt dann mitgeliefert', async () => {
+    let starts = 0
+    const anfrage = vermittler.erstelleAppZugang({ socketPfad: mcpSocketPath(sockOrdner()), startWartenMs: 500, starteApp: () => { starts++ } })
+    const r = await vermittler.behandle({ jsonrpc: '2.0', id: 1, method: 'tools/list' }, anfrage)
+    expect(starts).toBe(0)
+    expect(r.result.tools.map((t: any) => t.name)).toEqual(mcpWerkzeuge.listMcpTools().map((t) => t.name))
+    expect(r.result.tools.find((t: any) => t.name === 'orders_entwurf_loeschen').annotations.destructiveHint).toBe(true)
+  })
+
+  it('ein Werkzeug-Aufruf startet die App höchstens einmal in 5 Minuten', async () => {
+    let starts = 0
+    const anfrage = vermittler.erstelleAppZugang({ socketPfad: mcpSocketPath(sockOrdner()), startWartenMs: 300, starteApp: () => { starts++ } })
+    const aufruf = () => vermittler.behandle({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'orders_ueberblick', arguments: {} } }, anfrage)
+    expect((await aufruf()).result.isError).toBe(true)
+    expect((await aufruf()).result.isError).toBe(true)
+    expect(starts).toBe(1)
+  })
+
   it('gibt nach der Wartezeit eine verständliche Meldung, wenn die App nicht kommt', async () => {
     const anfrage = vermittler.erstelleAppZugang({ socketPfad: mcpSocketPath(sockOrdner()), startWartenMs: 800, starteApp: () => {} })
     await expect(anfrage({ id: 1, methode: 'hallo' })).rejects.toThrow('Fehu Orders ist nicht erreichbar')
