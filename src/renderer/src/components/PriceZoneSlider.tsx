@@ -65,7 +65,7 @@ export default function PriceZoneSlider({ zones, side, last, colors, marks = [],
           <div key={m.label} className="absolute top-0 h-full w-px bg-ink-muted/60" style={{ left: `${x(m.price)}%` }} title={`${m.label}: ${fmtPrice(m.price)}`} aria-hidden />
         ))}
         {last && last >= domain.lo && last <= domain.hi && (
-          <div className="absolute -top-5 h-[3.25rem] w-0.5 -translate-x-1/2 bg-ink" style={{ left: `${x(last)}%` }} aria-hidden>
+          <div className="absolute -top-5 h-13 w-0.5 -translate-x-1/2 bg-ink" style={{ left: `${x(last)}%` }} aria-hidden>
             <span className={`absolute top-0 whitespace-nowrap text-xs font-semibold leading-none text-ink ${x(last) > 85 ? 'right-1.5' : 'left-1.5'}`}>{tr('Kurs', 'Price')}</span>
           </div>
         )}
@@ -73,7 +73,7 @@ export default function PriceZoneSlider({ zones, side, last, colors, marks = [],
           <div key={`${h.zone}-${h.edge}`} role="slider" tabIndex={0} aria-label={label(k)}
             aria-valuemin={Math.round(domain.lo)} aria-valuemax={Math.round(domain.hi)} aria-valuenow={h.price} aria-valuetext={`${label(k)}: ${fmtPrice(h.price)}`}
             title={`${label(k)}: ${fmtPrice(h.price)}`}
-            className="absolute top-1/2 z-10 h-6 w-3.5 -translate-x-1/2 -translate-y-1/2 cursor-ew-resize touch-none rounded-sm border-2 border-surface shadow focus:outline-none focus-visible:ring-2 focus-visible:ring-focus/40"
+            className="absolute top-1/2 z-10 h-6 w-3.5 -translate-x-1/2 -translate-y-1/2 cursor-ew-resize touch-none rounded-sm border-2 border-surface shadow focus:outline-hidden focus-visible:ring-2 focus-visible:ring-focus/40"
             style={{ left: `${x(h.price)}%`, background: colors[h.zone] }}
             onPointerDown={(e) => drag(k, e)}
             onKeyDown={(e) => {

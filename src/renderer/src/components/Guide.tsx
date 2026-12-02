@@ -220,7 +220,7 @@ export default function Guide({ step, onStep, onClose, onPage, demo, onStartDemo
   }, [step, blocked])
 
   return (
-    <div role="dialog" aria-label={tr('Einführung', 'Introduction')} className={`card fixed bottom-5 right-5 z-40 max-h-[calc(100vh-2.5rem)] overflow-y-auto p-5 shadow-lg ${s.risk ? 'w-[30rem] ring-2 ring-danger-edge' : 'w-[24rem]'}`} style={{ maxWidth: 'calc(100vw - 2.5rem)' }}>
+    <div role="dialog" aria-label={tr('Einführung', 'Introduction')} className={`card fixed bottom-5 right-5 z-40 max-h-[calc(100vh-2.5rem)] overflow-y-auto p-5 shadow-lg ${s.risk ? 'w-120 ring-2 ring-danger-edge' : 'w-[24rem]'}`} style={{ maxWidth: 'calc(100vw - 2.5rem)' }}>
       <div className="mb-3 flex items-center gap-2">
         <GraduationCap size={18} className="text-accent-fg" />
         <span className="eyebrow flex-1">{tr('Einführung', 'Introduction')} · {tr(`${step + 1} von ${steps.length}`, `${step + 1} of ${steps.length}`)}</span>

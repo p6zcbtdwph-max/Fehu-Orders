@@ -359,7 +359,7 @@ function CoinLine({ r, color, open, onToggle, money, signed, hidden, fmtPrice, s
         </td>
         <td className="num">{r.avgPrice !== null ? fmtPrice(r.avgPrice, decimals) : '–'}<span className="block text-xs text-ink-muted">{r.price !== null ? tr(`Kurs ${fmtPrice(r.price, decimals)}`, `price ${fmtPrice(r.price, decimals)}`) : ''}</span></td>
         <td className="num">{r.value !== null && r.heldVolume > 0 ? money(r.value) : '–'}{r.pnlPct !== null && <span className={`block text-xs ${pnlTone}`}>{hidden ? pctSigned(r.pnlPct) : `${signed(r.pnl ?? 0)} (${pctSigned(r.pnlPct)})`}</span>}</td>
-        <td className="num">{r.soll !== 0 ? signed(r.soll) : '–'}<span className="ml-auto block max-w-[13rem] whitespace-normal text-xs text-ink-muted">{sollParts}</span></td>
+        <td className="num">{r.soll !== 0 ? signed(r.soll) : '–'}<span className="ml-auto block max-w-52 whitespace-normal text-xs text-ink-muted">{sollParts}</span></td>
         <td className="num w-28">
           {r.progress !== null ? (
             <>

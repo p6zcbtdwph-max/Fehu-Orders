@@ -1,8 +1,54 @@
+@import 'tailwindcss';
+@import './fehu/fehu-tailwind4.css';
 @import './fehu/fehu-tokens.css';
 
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+/* Tailwind 4 (seit 02.12.2026). Farben, Schriftstufen, Radien, Schatten und Höhen
+   kommen aus Fehu Design (assets/fehu/fehu-tailwind4.css). Hier nur, was Orders dazu braucht. */
+
+/* Dunkel über die Klasse .dark auf <html> (theme.tsx folgt der Systemeinstellung) */
+@custom-variant dark (&:is(.dark *));
+
+/* Container-Breakpoints (v1.72): Spalten richten sich nach der Breite des
+   Inhaltsbereichs (<main>), nicht nach dem Fenster. So bleibt das Layout
+   stabil, wenn Seitenleiste oder KI-Panel Platz wegnehmen. Werte in rem,
+   damit größere Schrift früher umbricht. Gebrauch: @md:grid-cols-2, @lg:flex-row,
+   @max-lg:fixed. Bei 1024 px Fenster ohne KI-Panel sind lg an, xl aus.
+   Eigene Varianten statt --container-*, weil diese Variablen in Tailwind 4 auch
+   max-w-sm … max-w-xl festlegen. */
+@custom-variant @sm (@container (min-width: 36rem));
+@custom-variant @max-sm (@container not (min-width: 36rem));
+@custom-variant @md (@container (min-width: 44rem));
+@custom-variant @max-md (@container not (min-width: 44rem));
+@custom-variant @lg (@container (min-width: 56rem));
+@custom-variant @max-lg (@container not (min-width: 56rem));
+@custom-variant @xl (@container (min-width: 72rem));
+@custom-variant @max-xl (@container not (min-width: 72rem));
+
+@theme inline {
+  /* Übergang: ältere Rollennamen aus dem Lifemanager zeigen auf die Fehu-Rollen */
+  --color-ink-2: rgb(var(--fd-rgb-ink));
+  --color-ink-subtle: rgb(var(--fd-rgb-ink-muted));
+  --color-sunken-soft: rgb(var(--fd-rgb-sunken));
+  --color-track: rgb(var(--fd-rgb-line-strong));
+  --color-line-soft: rgb(var(--fd-rgb-line));
+  --color-line-control: rgb(var(--fd-rgb-line-strong));
+}
+
+/* Was Tailwind 3 von selbst mitbrachte und Tailwind 4 anders macht */
+@layer base {
+  /* Rahmen ohne Farbangabe: Grau wie bisher, nicht die Schriftfarbe */
+  *, ::after, ::before, ::backdrop, ::file-selector-button {
+    border-color: var(--color-gray-200, currentcolor);
+  }
+  /* Platzhalter: Grau wie bisher */
+  input::placeholder, textarea::placeholder {
+    color: var(--color-gray-400);
+  }
+  /* Knöpfe zeigen die Hand wie bisher */
+  button:not(:disabled), [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+}
 
 /* Werte aus Fehu Design (assets/fehu/fehu-tokens.css). Hier nur die Namen,
    unter denen Diagramme und Bildlaufleisten sie lesen. */
@@ -194,10 +240,13 @@
   }
 
   /* ── Dialog-Baustein (components/bausteine/Modal.tsx) ── */
-  .modal-sm { @apply w-full max-w-sm; }
-  .modal-md { @apply w-full max-w-md; }
-  .modal-lg { @apply w-full max-w-xl; }
-  .modal-xl { @apply w-full max-w-3xl; }
+  /* Breiten aus Fehu Design (03 Bausteine › Dialog): klein 400, mittel 560, groß 800.
+     Unter Tailwind 3 waren diese Klassen nie im Build, weil Modal.tsx sie als
+     modal-${size} zusammensetzt; Dialoge hatten deshalb gar keine Breitengrenze. */
+  .modal-sm { @apply w-full max-w-[25rem]; }
+  .modal-md { @apply w-full max-w-[35rem]; }
+  .modal-lg { @apply w-full max-w-[50rem]; }
+  .modal-xl { @apply w-full max-w-[50rem]; }
   .modal-head {
     @apply flex items-start gap-3 px-6 pt-5 pb-4;
   }
@@ -215,7 +264,10 @@
 
   /* ── Auswahlfelder und Häkchen (components/bausteine/Auswahl.tsx, Haken.tsx) ── */
   .select {
-    @apply input appearance-none bg-no-repeat pr-8;
+    @apply block h-control-md rounded-md border border-line-strong bg-surface px-3 text-sm text-ink
+      placeholder:text-ink-faint transition-colors
+      focus:outline-none focus:border-focus focus:ring-2 focus:ring-focus/25;
+    @apply appearance-none bg-no-repeat pr-8;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
     background-position: right 0.55rem center;
     background-size: 1rem;
@@ -234,7 +286,7 @@
 
   /* ── Listen (components/ui/ListRow.tsx) ── */
   .list-card {
-    @apply card divide-y divide-line-soft overflow-hidden;
+    @apply rounded-xl border border-line bg-surface divide-y divide-line-soft overflow-hidden;
   }
   .list-row {
     @apply relative flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-sunken;
@@ -242,7 +294,10 @@
 
   /* ── Hinweise (components/ui/States.tsx) ── */
   .notice {
-    @apply rounded-lg border px-3 py-2 text-sm leading-relaxed;
+    @apply rounded-lg border px-3 py-2 text-sm;
+    /* Ohne leading-relaxed: Tailwind 4 ließe sonst text-xs am Element die Zeilenhöhe
+       nicht mehr zurücksetzen (Hint, Warnhinweise). */
+    line-height: 1.625;
   }
   .notice-info { @apply border-info-edge bg-info-soft text-info-fg; }
   /* Schieberegler (z. B. Schwerpunkte im Planer) */
@@ -530,8 +585,11 @@ p, li, dd, blockquote { hyphens: auto; }
   /* ── Eintrag als Kachel (v1.64): dieselbe Anatomie wie .list-row, nur gestapelt ──
      oben Symbol/Bild + „…“, dann Titel (text-sm font-medium), Metazeile (text-xs ink-muted), Abzeichen */
   .item-card {
-    @apply card card-link flex flex-col gap-2 p-4;
+    @apply rounded-xl border border-line bg-surface cursor-pointer text-left flex flex-col gap-2 p-4;
+    transition: border-color var(--motion-fast) var(--ease), box-shadow var(--motion-fast) var(--ease), background-color var(--motion-fast) var(--ease);
   }
+  .item-card:hover { @apply border-accent-edge; }
+  .item-card:active { @apply bg-sunken-soft; }
 
   /* ── Abzeichen (v1.64 als Klasse, Baustein: components/bausteine/Badge.tsx) ── */
   .badge {

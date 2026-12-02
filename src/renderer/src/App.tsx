@@ -252,7 +252,7 @@ export default function App(): JSX.Element {
         <TopBar exchange={exchange} keys={keys} hasKey={hasKey} demo={demo} onExchange={switchExchange}
           onManageKeys={() => setPage('key')} onEndDemo={() => switchDemo(false)} onEmergencyDone={() => setReload((n) => n + 1)} />
         {systemText(system) && (
-          <div className="page !pb-0">
+          <div className="page pb-0!">
             <p className={`notice ${system === 'unreachable' ? 'notice-warning' : 'notice-danger'} flex items-start gap-2`}>
               <AlertTriangle size={16} className="mt-0.5 flex-shrink-0" /><span>{systemText(system)}</span>
             </p>

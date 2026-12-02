@@ -31,7 +31,7 @@ interface Props {
  */
 export default function TopBar({ exchange, keys, hasKey, demo, onExchange, onManageKeys, onEndDemo, onEmergencyDone }: Props): JSX.Element {
   return (
-    <div className="sticky top-0 z-30 flex h-12 items-center gap-2 border-b border-line bg-canvas/90 px-6 backdrop-blur" style={drag}>
+    <div className="sticky top-0 z-30 flex h-12 items-center gap-2 border-b border-line bg-canvas/90 px-6 backdrop-blur-sm" style={drag}>
       <ExchangeMenu exchange={exchange} keys={keys} hasKey={hasKey} demo={demo} onExchange={onExchange} onManageKeys={onManageKeys} />
       {demo && (
         <span className="flex items-center gap-2 rounded-full bg-warning-soft px-3 py-1 text-xs font-medium text-warning-fg" style={noDrag}
