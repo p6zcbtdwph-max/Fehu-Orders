@@ -8,7 +8,9 @@
 // Fasst die Dateien der App nie selbst an.
 //
 // Läuft die App nicht, startet der Vermittler sie im Hintergrund (ohne Fenster) und wartet, bis sie
-// bereit ist.
+// bereit ist, aber nur für einen echten Werkzeug-Aufruf (tools/call). Die Werkzeugliste, nach der
+// Claude Desktop bei jedem Start fragt, kommt dann aus orders-werkzeuge.json neben dieser Datei,
+// ohne die App zu öffnen. Zwischen zwei Startversuchen liegen mindestens 5 Minuten.
 'use strict'
 
 const net = require('node:net')
@@ -21,6 +23,8 @@ const SERVER_VERSION = '2.0.0'
 const BUNDLE_ID = 'com.fehufinance.orders'
 const START_WARTEN_MS = 30000
 const ANTWORT_WARTEN_MS = 30000
+const STARTPAUSE_MS = 5 * 60 * 1000
+const WERKZEUG_LISTE = path.join(__dirname, 'orders-werkzeuge.json')
 
 function socketPfad(env = process.env) {
   return env.FEHU_ORDERS_SOCKET || path.join(os.homedir(), 'Library', 'Application Support', 'Fehu Orders', 'mcp.sock')
@@ -77,17 +81,20 @@ function erstelleAppZugang(opts = {}) {
     kind.unref()
   })
   const startWartenMs = opts.startWartenMs ?? START_WARTEN_MS
-  let gestartet = false
+  const startpauseMs = opts.startpauseMs ?? STARTPAUSE_MS
+  let letzterStart = -Infinity
 
-  return async function anfrage(nachricht) {
+  /** starten: false = nur fragen, wenn die App schon läuft (wirft sonst mit code NICHT_GESTARTET) */
+  return async function anfrage(nachricht, { starten = true } = {}) {
     try {
       return await frageApp(pfad, nachricht)
     } catch (err) {
       if (!NICHT_ERREICHBAR.has(err && err.code)) throw err
+      if (!starten) throw Object.assign(new Error('Fehu Orders läuft nicht'), { code: 'NICHT_GESTARTET' })
     }
-    if (!gestartet) {
-      gestartet = true
-      log('App läuft nicht, starte sie im Hintergrund')
+    if (Date.now() - letzterStart >= startpauseMs) {
+      letzterStart = Date.now()
+      log('App läuft nicht, starte sie im Hintergrund (für einen Werkzeug-Aufruf)')
       starteApp()
     }
     const bis = Date.now() + startWartenMs
@@ -103,6 +110,11 @@ function erstelleAppZugang(opts = {}) {
     }
     throw new Error(`Fehu Orders ist nicht erreichbar. Bitte die App öffnen und es noch einmal versuchen. (${letzter ? letzter.message : 'keine Antwort'})`)
   }
+}
+
+/** Werkzeugliste, die mit der App ausgeliefert wird (gleich der Liste der App, siehe mcp-liste.test.ts) */
+function mitgelieferteListe(datei = WERKZEUG_LISTE) {
+  return JSON.parse(require('node:fs').readFileSync(datei, 'utf8'))
 }
 
 /** Hinweise für Claude Desktop: lesen, ändern oder löschen. Alte Apps ohne art gelten als lesend. */
@@ -143,9 +155,17 @@ async function behandle(nachricht, anfrage) {
       return antwort({})
     case 'tools/list': {
       try {
-        const r = await anfrage({ id: 1, methode: 'werkzeuge' })
-        if (!r.ok) return fehler(-32603, r.fehler || 'Fehler in der App')
-        const tools = r.ergebnis.map((t) => ({
+        // Läuft die App, kommt die Liste von ihr. Sonst die mitgelieferte, ohne die App zu starten.
+        let liste
+        try {
+          const r = await anfrage({ id: 1, methode: 'werkzeuge' }, { starten: false })
+          if (!r.ok) return fehler(-32603, r.fehler || 'Fehler in der App')
+          liste = r.ergebnis
+        } catch (err) {
+          if (!err || err.code !== 'NICHT_GESTARTET') throw err
+          liste = mitgelieferteListe()
+        }
+        const tools = liste.map((t) => ({
           name: t.name,
           description: t.description,
           inputSchema: t.inputSchema,
@@ -203,6 +223,6 @@ function main() {
   log('bereit, Socket:', socketPfad())
 }
 
-module.exports = { behandle, erstelleAppZugang, frageApp, socketPfad }
+module.exports = { behandle, erstelleAppZugang, frageApp, socketPfad, mitgelieferteListe }
 
 if (require.main === module) main()
