@@ -133,7 +133,7 @@ export default function PlansPage({ hasKey, data, view, onView, onEditDraft, onP
                   <tbody>
                     {shown.map((e) => (
                       <tr key={e.id} className="cursor-pointer hover:bg-sunken-soft" onClick={() => { setNotice(null); onView({ ...view, id: e.id }) }}>
-                        <td className="min-w-[10rem] max-w-[18rem] [overflow-wrap:anywhere]">
+                        <td className="min-w-40 max-w-[18rem] wrap-anywhere">
                           <span className="font-medium text-ink">{entryTitle(e)}</span>
                           {e.name && <span className="block text-xs text-ink-muted">{e.pairName} {e.side === 'buy' ? tr('Kauf', 'buy') : tr('Verkauf', 'sell')}{e.draft?.scenario ? ` · ${e.draft.scenario}` : ''}</span>}
                         </td>

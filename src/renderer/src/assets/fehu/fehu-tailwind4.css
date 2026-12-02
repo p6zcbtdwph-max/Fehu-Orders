@@ -1,0 +1,116 @@
+/* Fehu Design 0.1.0: Tailwind-4-Theme, erzeugt aus tokens.json. Nicht von Hand ändern.
+   Braucht fehu-tokens.css. Einbinden direkt nach @import "tailwindcss":
+     @import "./fehu/fehu-tailwind4.css";
+   Gleiche Klassen wie fehu-tailwind-preset.cjs (v3). Die Namen, die das Upgrade-Werkzeug
+   einsetzt (shadow-xs, rounded-xs), zeigen auf dieselben Werte wie die alten. */
+@theme inline {
+  /* Schriftstufen: ersetzen die Tailwind-Stufen ganz */
+  --text-*: initial;
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-small: 13px;
+  --text-small--line-height: 18px;
+  --text-sm: 14px;
+  --text-sm--line-height: 20px;
+  --text-base: 16px;
+  --text-base--line-height: 24px;
+  --text-lg: 20px;
+  --text-lg--line-height: 28px;
+  --text-xl: 20px;
+  --text-xl--line-height: 28px;
+  --text-2xl: 24px;
+  --text-2xl--line-height: 32px;
+  --text-3xl: 30px;
+  --text-3xl--line-height: 36px;
+  --text-4xl: 36px;
+  --text-4xl--line-height: 40px;
+  --font-sans: var(--fd-font-sans);
+  --font-mono: var(--fd-font-mono);
+  /* Radien 4 / 6 / 8 / 12, größere Stufen fallen auf 12 */
+  --radius-*: initial;
+  --radius: 4px;
+  --radius-xs: 4px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-2xl: 12px;
+  --radius-3xl: 12px;
+  --radius-4xl: 12px;
+  /* Schatten: sm, md, lg; xs = sm, xl/2xl = lg, kein Innenschatten */
+  --shadow-*: initial;
+  --inset-shadow-*: initial;
+  --shadow: var(--fd-shadow-sm);
+  --shadow-2xs: var(--fd-shadow-sm);
+  --shadow-xs: var(--fd-shadow-sm);
+  --shadow-sm: var(--fd-shadow-sm);
+  --shadow-md: var(--fd-shadow-md);
+  --shadow-lg: var(--fd-shadow-lg);
+  --shadow-xl: var(--fd-shadow-lg);
+  --shadow-2xl: var(--fd-shadow-lg);
+  /* Farbrollen; Deckkraft wie bisher mit /50 usw. */
+  --color-accent: rgb(var(--fd-rgb-gold));
+  --color-accent-hover: rgb(var(--fd-rgb-gold-hover));
+  --color-accent-pressed: rgb(var(--fd-rgb-gold-pressed));
+  --color-accent-fg: rgb(var(--fd-rgb-gold-ink));
+  --color-accent-soft: rgb(var(--fd-rgb-gold-soft));
+  --color-accent-edge: rgb(var(--fd-rgb-gold-edge));
+  --color-accent-on: rgb(var(--fd-rgb-on-gold));
+  --color-success: rgb(var(--fd-rgb-success-solid));
+  --color-success-fg: rgb(var(--fd-rgb-success-fg));
+  --color-success-soft: rgb(var(--fd-rgb-success-soft));
+  --color-success-edge: rgb(var(--fd-rgb-success-edge));
+  --color-warning: rgb(var(--fd-rgb-warning-solid));
+  --color-warning-fg: rgb(var(--fd-rgb-warning-fg));
+  --color-warning-soft: rgb(var(--fd-rgb-warning-soft));
+  --color-warning-edge: rgb(var(--fd-rgb-warning-edge));
+  --color-danger: rgb(var(--fd-rgb-danger-solid));
+  --color-danger-fg: rgb(var(--fd-rgb-danger-fg));
+  --color-danger-soft: rgb(var(--fd-rgb-danger-soft));
+  --color-danger-edge: rgb(var(--fd-rgb-danger-edge));
+  --color-info: rgb(var(--fd-rgb-info-solid));
+  --color-info-fg: rgb(var(--fd-rgb-info-fg));
+  --color-info-soft: rgb(var(--fd-rgb-info-soft));
+  --color-info-edge: rgb(var(--fd-rgb-info-edge));
+  --color-on-solid: rgb(var(--fd-rgb-on-solid));
+  --color-gain: rgb(var(--fd-rgb-gain));
+  --color-loss: rgb(var(--fd-rgb-loss));
+  --color-ink: rgb(var(--fd-rgb-ink));
+  --color-ink-muted: rgb(var(--fd-rgb-ink-muted));
+  --color-ink-faint: rgb(var(--fd-rgb-ink-faint));
+  --color-ink-inverse: rgb(var(--fd-rgb-ink-inverse));
+  --color-canvas: rgb(var(--fd-rgb-canvas));
+  --color-surface: rgb(var(--fd-rgb-surface));
+  --color-raised: rgb(var(--fd-rgb-raised));
+  --color-sunken: rgb(var(--fd-rgb-sunken));
+  --color-line: rgb(var(--fd-rgb-line));
+  --color-line-strong: rgb(var(--fd-rgb-line-strong));
+  --color-focus: rgb(var(--fd-rgb-focus));
+  --color-toast: rgb(var(--fd-rgb-toast));
+  --color-toast-ink: rgb(var(--fd-rgb-on-toast));
+  --color-toast-action: rgb(var(--fd-rgb-toast-action));
+  --color-chart-1: rgb(var(--fd-rgb-chart-1));
+  --color-chart-2: rgb(var(--fd-rgb-chart-2));
+  --color-chart-3: rgb(var(--fd-rgb-chart-3));
+  --color-chart-4: rgb(var(--fd-rgb-chart-4));
+  --color-chart-5: rgb(var(--fd-rgb-chart-5));
+  --color-chart-6: rgb(var(--fd-rgb-chart-6));
+  --color-overlay: var(--fd-overlay);
+  --color-app-lifemanager: #3FA672;
+  --color-app-media: #D9534F;
+  --color-app-td: #8A63D2;
+  --color-app-familyoffice: #3B82C4;
+  --color-app-careermanager: #1FA3A0;
+  --color-app-orders: #C9567F;
+  /* Steuerhöhen: h-, w-, min-h-, min-w-control-sm|md|lg|touch */
+  --spacing-control-sm: 28px;
+  --spacing-control-md: 32px;
+  --spacing-control-lg: 40px;
+  --spacing-control-touch: 44px;
+  /* Bewegung und Zustand */
+  --transition-duration-fast: 120ms;
+  --transition-duration-slow: 300ms;
+  --default-transition-duration: 200ms;
+  --default-transition-timing-function: cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  --opacity-disabled: 0.5;
+}

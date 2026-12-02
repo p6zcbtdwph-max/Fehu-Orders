@@ -135,4 +135,4 @@ Bei jedem Pull Request laufen Typprüfung, Lint und Tests automatisch auf GitHub
 | `src/renderer/src/pages` | Planer, Entwürfe, Offene Orders, Protokoll, Schlüssel, Einstellungen |
 | `src/renderer/src/pages/planner` | Teile des Planers: Ergebnis (Chart, Tabelle), Prüfungen, Fenster, Verteilung, Vorlagen, Paar, Börsendaten |
 | `src/renderer/src/components/Hint.tsx` | Erklärungen, die sich mit „Verstanden“ einklappen lassen |
-| `src/renderer/src/components/bausteine`, `assets/index.css`, `tailwind.config.js` | aus dem FF Lifemanager übernommen |
+| `src/renderer/src/components/bausteine`, `assets/index.css` | aus dem FF Lifemanager übernommen |

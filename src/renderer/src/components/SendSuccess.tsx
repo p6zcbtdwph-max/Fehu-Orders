@@ -62,7 +62,7 @@ export function SendSummary({ result, pairName, side, priceDecimals }: Props): J
       </div>
 
       {s.placed > 0 && (
-        <dl className="grid grid-cols-[auto,1fr] gap-x-4 gap-y-1 rounded-lg border border-line bg-sunken px-3 py-2">
+        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 rounded-lg border border-line bg-sunken px-3 py-2">
           <dt className="text-ink-muted">{tr('Auftrag', 'Order')}</dt>
           <dd>{side === 'buy' ? tr('Kaufen', 'Buy') : tr('Verkaufen', 'Sell')} {pairName}</dd>
           <dt className="text-ink-muted">{tr('Preise', 'Prices')}</dt>

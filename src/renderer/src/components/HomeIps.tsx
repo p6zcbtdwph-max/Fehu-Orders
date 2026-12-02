@@ -91,7 +91,7 @@ export default function HomeIps(): JSX.Element {
           {list.map((x, i) => (
             <li key={`${i}-${x.masked}`} className="flex flex-wrap items-center gap-2 py-1.5">
               <span className="min-w-0 flex-1">
-                <span className="font-mono tabular-nums text-ink [overflow-wrap:anywhere]">{shown[i] ?? x.masked}</span>
+                <span className="font-mono tabular-nums text-ink wrap-anywhere">{shown[i] ?? x.masked}</span>
                 <span className="ml-2 text-xs text-ink-muted">{x.label ? `${x.label} · ` : ''}{x.kind}</span>
               </span>
               <span className="inline-flex gap-1">
