@@ -483,17 +483,29 @@ export function claudeSicherungAnlegen(jetzt = new Date()): string {
 }
 
 /** Ein Eintrag im Änderungsprotokoll: Stand vorher und nachher, damit Rückgängig geht */
-export interface ClaudeAenderung {
+/** Die Portfolio-Einstellungen, die Claude ändern darf (Soll-Aufteilung, Cash-Töpfe, eigene Einträge, Entwürfe im Soll) */
+export type PortfolioStand = Pick<Settings, 'portfolioTargets' | 'cashPots' | 'manualHoldings' | 'portfolioDrafts'>
+
+export const portfolioStand = (s: Settings = getSettings()): PortfolioStand =>
+  ({ portfolioTargets: s.portfolioTargets, cashPots: s.cashPots, manualHoldings: s.manualHoldings, portfolioDrafts: s.portfolioDrafts })
+
+export type ClaudeAenderung = {
   aufruf_id: string
   zeit: string
   werkzeug: string
-  entwurf_id: string
-  /** null = es gab den Entwurf vorher nicht (angelegt) */
-  vorher: DraftDto | null
-  /** null = danach gibt es ihn nicht mehr (gelöscht) */
-  nachher: DraftDto | null
   rueckgaengig_am?: string
-}
+} & (
+  | {
+      /** Fehlt bei Einträgen aus der Zeit, als es nur Entwürfe gab */
+      bereich?: 'entwurf'
+      entwurf_id: string
+      /** null = es gab den Entwurf vorher nicht (angelegt) */
+      vorher: DraftDto | null
+      /** null = danach gibt es ihn nicht mehr (gelöscht) */
+      nachher: DraftDto | null
+    }
+  | { bereich: 'portfolio'; entwurf_id?: undefined; vorher: PortfolioStand; nachher: PortfolioStand }
+)
 
 export function getClaudeAenderungen(): ClaudeAenderung[] {
   return readJson<{ eintraege: ClaudeAenderung[] }>('claude-aenderungen.json', { eintraege: [] }).eintraege

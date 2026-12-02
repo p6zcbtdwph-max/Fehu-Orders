@@ -8,8 +8,10 @@
 // 2. Schlüssel, Geheimnisse und die eigenen IP-Adressen gibt kein Werkzeug heraus, nur ob ein Schlüssel da ist.
 // 3. Kein Werkzeug sendet, storniert oder ändert Orders an einer Börse.
 // 4. Schreiben nur in Entwürfen, getrennt von deinen eigenen: Claude legt Entwürfe mit by: 'claude' an und
-//    darf nur solche ändern oder löschen, solange sie offen sind. Deine Entwürfe, Pläne, Vorlagen,
-//    Einstellungen und Schlüssel fasst Claude nicht an. Senden bleibt immer bei dir in der App.
+//    darf nur solche ändern oder löschen, solange sie offen sind. Dazu (seit 02.12. auf Wunsch) die
+//    Portfolio-Einstellungen: Soll-Aufteilung, Cash-Töpfe, eigene Einträge, Entwürfe im Soll. Deine
+//    Entwürfe, Pläne, Vorlagen, übrigen Einstellungen und Schlüssel fasst Claude nicht an.
+//    Senden bleibt immer bei dir in der App.
 // 5. Vor dem ersten Schreiben und danach höchstens alle 30 Minuten eine Sicherung aller JSON-Dateien.
 //    Scheitert sie, wird nicht geschrieben.
 // 6. Jede Änderung bekommt eine aufruf_id und landet im Änderungsprotokoll (claude-aenderungen.json);
@@ -22,12 +24,12 @@
 import { isDeepStrictEqual } from 'node:util'
 import { randomBytes } from 'node:crypto'
 import type { PairInfo } from './exchange'
-import type { ClaudeAenderung, PlanRecord, Settings, Template } from './store'
+import type { ClaudeAenderung, PlanRecord, PortfolioStand, Settings, Template } from './store'
 import { nurLesend } from './store'
 import type { DraftDto, LogEntry, PlanStatusDto } from '../shared/ipc'
 import { buildLadder, MAX_STEPS, type AmountUnit, type LadderInput, type PriceSpacing, type SizeCurve } from '../shared/ladder'
 import type { LotEvent } from '../shared/holding-period'
-import type { PortfolioSource } from '../shared/portfolio'
+import { cleanCashPots, cleanManual, cleanTargets, targetSum, type PortfolioSource } from '../shared/portfolio'
 import { EXCHANGE_IDS, exchangeOf, isExchangeId, type ExchangeId } from '../shared/exchanges'
 
 export const MCP_PRAEFIX = 'orders_'
@@ -74,6 +76,9 @@ export interface OrdersLesen {
 export interface OrdersSchreiben {
   saveDraft: (d: DraftDto) => void
   deleteDraft: (id: string) => void
+  /** Nur die Portfolio-Einstellungen, mit denselben Prüfungen wie im Fenster (cleanTargets usw.) */
+  savePortfolio: (p: PortfolioStand) => void
+  portfolioStand: () => PortfolioStand
   addLog: (e: Omit<LogEntry, 'at'>) => void
   sicherung: () => unknown
   aenderungen: () => ClaudeAenderung[]
@@ -277,9 +282,12 @@ function leseWerkzeuge(app: OrdersLesen): LeseWerkzeug[] {
     {
       name: 'orders_portfolio',
       description:
-        'Portfolio across all exchanges with plans, drafts or a stored key: holdings, euro balance, prices, plan status and open orders of the app plans. Same data as the Portfolio tab. Asked live; an exchange that fails reports its error.',
+        'Portfolio tab: per exchange with plans, drafts or a stored key the holdings, euro balance, prices, plan status and open orders of the app plans (quellen), plus the portfolio settings: target allocation in percent (ziele, "cash" = cash), cash pots, own entries outside the exchanges and whether open drafts count in the plan (Soll). Asked live; an exchange that fails reports its error. Use it to analyse actual vs. planned vs. target.',
       inputSchema: { type: 'object', properties: {} },
-      run: () => app.portfolio(),
+      run: async () => {
+        const s = app.settings()
+        return { quellen: await app.portfolio(), ziele: s.portfolioTargets, cash_toepfe: s.cashPots, eigene_eintraege: s.manualHoldings, entwuerfe_mitzaehlen: s.portfolioDrafts }
+      },
     },
     {
       name: 'orders_haltefrist',
@@ -404,6 +412,21 @@ export const SCHREIB_WERKZEUGE: McpWerkzeug[] = [
     },
   },
   {
+    name: 'orders_portfolio_einstellungen',
+    art: 'upsert',
+    description:
+      'Changes the portfolio settings of the Portfolio tab: target allocation (Soll) in percent per coin and cash, cash pots, own entries for places without API (wallet, broker) and whether open drafts count in the plan (Soll). Every given field REPLACES the whole list; read orders_einstellungen first and send the complete new list. Nothing else in the settings can be changed. Same checks as in the app. Returns old and new state and an aufruf_id for orders_claude_rueckgaengig.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        ziele: { type: 'object', additionalProperties: { type: 'number' }, description: 'Target allocation in percent, e.g. {"BTC": 50, "ETH": 20, "cash": 30}. Coins as tickers, "cash" for cash. Should add up to 100. {} removes all targets.' },
+        cash_toepfe: { type: 'array', description: 'Cash pots, e.g. [{"name": "Tagesgeld", "betrag": 5000, "reserve": true}]. reserve = emergency money, not counted for investing. Keep id of existing pots.', items: { type: 'object', properties: { id: { type: 'string' }, name: { type: 'string' }, betrag: { type: 'number' }, reserve: { type: 'boolean' } }, required: ['name', 'betrag'] } },
+        eigene_eintraege: { type: 'array', description: 'Own holdings outside the exchanges, e.g. [{"ort": "Ledger", "coin": "BTC", "menge": 0.1}]. Keep id of existing entries.', items: { type: 'object', properties: { id: { type: 'string' }, ort: { type: 'string' }, coin: { type: 'string' }, menge: { type: 'number' }, stand: { type: 'string', description: 'Date of the figure, YYYY-MM-DD' } }, required: ['ort', 'coin', 'menge'] } },
+        entwuerfe_mitzaehlen: { type: 'boolean', description: 'Count open drafts in the plan (Soll) of the portfolio' },
+      },
+    },
+  },
+  {
     name: 'orders_claude_aenderungen',
     art: 'read',
     description: 'Lists the latest changes Claude made in Fehu Orders (newest first), one entry per tool call with its aufruf_id. Use it before orders_claude_rueckgaengig.',
@@ -496,6 +519,53 @@ export function erstelleMcpTools(app: OrdersLesen, schreiben?: OrdersSchreiben, 
     return aufrufId
   }
 
+  /** Soll-Aufteilung, Cash-Töpfe, eigene Einträge: gleiche Prüfungen wie im Fenster (clean…), unbekannte Felder fallen weg */
+  function portfolioSetzen(w: OrdersSchreiben, input: Eingabe) {
+    const bekannt = ['ziele', 'cash_toepfe', 'eigene_eintraege', 'entwuerfe_mitzaehlen']
+    const fremd = Object.keys(input).filter((k) => !bekannt.includes(k))
+    if (fremd.length) throw new Error(`Only portfolio settings can be changed (${bekannt.join(', ')}). Not allowed: ${fremd.join(', ')}`)
+    if (!bekannt.some((k) => input[k] !== undefined)) throw new Error(`Nothing to change. Give at least one of: ${bekannt.join(', ')}`)
+    const vorher = w.portfolioStand()
+    const neu: PortfolioStand = { ...vorher }
+    const verworfen: string[] = []
+    if (input.ziele !== undefined) {
+      if (!input.ziele || typeof input.ziele !== 'object' || Array.isArray(input.ziele)) throw new Error('ziele must be an object like {"BTC": 50, "cash": 50}')
+      neu.portfolioTargets = cleanTargets(input.ziele)
+      const weg = Object.keys(input.ziele as object).filter((k) => !(k in neu.portfolioTargets) && !(k.trim().toUpperCase() in neu.portfolioTargets))
+      if (weg.length) verworfen.push(`ziele: ${weg.join(', ')}`)
+    }
+    if (input.cash_toepfe !== undefined) {
+      if (!Array.isArray(input.cash_toepfe)) throw new Error('cash_toepfe must be a list')
+      const roh = input.cash_toepfe.map((t: any) => ({ id: typeof t?.id === 'string' && t.id ? t.id : neueId('cash-'), name: text(t?.name, 60) ?? '', amount: t?.betrag, reserve: t?.reserve === true }))
+      neu.cashPots = cleanCashPots(roh.filter((t) => t.name))
+      if (neu.cashPots.length < roh.length) verworfen.push(`cash_toepfe: ${roh.length - neu.cashPots.length} invalid`)
+    }
+    if (input.eigene_eintraege !== undefined) {
+      if (!Array.isArray(input.eigene_eintraege)) throw new Error('eigene_eintraege must be a list')
+      const roh = input.eigene_eintraege.map((m: any) => ({ id: typeof m?.id === 'string' && m.id ? m.id : neueId('m-'), place: text(m?.ort, 40) ?? '', coin: m?.coin, amount: m?.menge, ...(typeof m?.stand === 'string' ? { at: m.stand } : {}) }))
+      neu.manualHoldings = cleanManual(roh.filter((m) => m.place))
+      if (neu.manualHoldings.length < roh.length) verworfen.push(`eigene_eintraege: ${roh.length - neu.manualHoldings.length} invalid`)
+    }
+    if (input.entwuerfe_mitzaehlen !== undefined) {
+      if (typeof input.entwuerfe_mitzaehlen !== 'boolean') throw new Error('entwuerfe_mitzaehlen must be true or false')
+      neu.portfolioDrafts = input.entwuerfe_mitzaehlen
+    }
+    if (verworfen.length) throw new Error(`Invalid values, nothing was changed: ${verworfen.join('; ')}`)
+    if (isDeepStrictEqual(neu, vorher)) return { geaendert: false, hinweis: 'Nothing changed.' }
+    sichereVorSchreiben(w)
+    w.savePortfolio(neu)
+    const nachher = w.portfolioStand()
+    const aufrufId = neueId('mcp-')
+    w.addAenderung({ aufruf_id: aufrufId, zeit: new Date(now()).toISOString(), werkzeug: 'orders_portfolio_einstellungen', bereich: 'portfolio', vorher, nachher })
+    w.addLog({ action: 'claude', success: true, message: 'Claude: Portfolio-Einstellungen geändert' })
+    w.geaendert()
+    const summe = targetSum(nachher.portfolioTargets)
+    return {
+      geaendert: true, aufruf_id: aufrufId, vorher, nachher,
+      ...(summe > 0 && Math.abs(summe - 100) >= 0.05 ? { hinweis: `The targets add up to ${summe} %, not 100 %. The app shows this as a warning.` } : {}),
+    }
+  }
+
   async function anlegen(w: OrdersSchreiben, input: Eingabe) {
     const ex = boerse(app, input.boerse)
     const offen = app.drafts().filter((d) => d.by === 'claude' && d.status === 'draft').length
@@ -572,8 +642,9 @@ export function erstelleMcpTools(app: OrdersLesen, schreiben?: OrdersSchreiben, 
 
   function listeAenderungen(w: OrdersSchreiben, input: Eingabe) {
     return w.aenderungen().slice(0, anzahl(input.anzahl, 10, 50)).map((e) => ({
-      aufruf_id: e.aufruf_id, werkzeug: e.werkzeug, zeit_utc: e.zeit, entwurf_id: e.entwurf_id,
-      name: (e.nachher ?? e.vorher)?.name, rueckgaengig_gemacht: !!e.rueckgaengig_am,
+      aufruf_id: e.aufruf_id, werkzeug: e.werkzeug, zeit_utc: e.zeit, bereich: e.bereich ?? 'entwurf',
+      ...(e.bereich === 'portfolio' ? { vorher: e.vorher, nachher: e.nachher } : { entwurf_id: e.entwurf_id, name: (e.nachher ?? e.vorher)?.name }),
+      rueckgaengig_gemacht: !!e.rueckgaengig_am,
     }))
   }
 
@@ -582,6 +653,17 @@ export function erstelleMcpTools(app: OrdersLesen, schreiben?: OrdersSchreiben, 
     const e = w.aenderungen().find((x) => x.aufruf_id === input.aufruf_id)
     if (!e) throw new Error(`No change with aufruf_id ${input.aufruf_id}`)
     if (e.rueckgaengig_am) throw new Error('This change was already undone.')
+    if (e.bereich === 'portfolio') {
+      if (!isDeepStrictEqual(w.portfolioStand(), e.nachher)) throw new Error('The portfolio settings were changed since then. Nothing was undone.')
+      sichereVorSchreiben(w)
+      w.savePortfolio(e.vorher)
+      w.markRueckgaengig(e.aufruf_id, new Date(now()).toISOString())
+      const aufrufId = neueId('mcp-')
+      w.addAenderung({ aufruf_id: aufrufId, zeit: new Date(now()).toISOString(), werkzeug: 'orders_claude_rueckgaengig', bereich: 'portfolio', vorher: e.nachher, nachher: w.portfolioStand() })
+      w.addLog({ action: 'claude', success: true, message: 'Claude: Änderung an den Portfolio-Einstellungen rückgängig gemacht' })
+      w.geaendert()
+      return { rueckgaengig: true, aufruf_id: aufrufId, portfolio: w.portfolioStand() }
+    }
     const jetzt = app.drafts().find((d) => d.id === e.entwurf_id) ?? null
     if (!isDeepStrictEqual(jetzt, e.nachher)) throw new Error('The draft was changed, sent or deleted since then. Nothing was undone.')
     sichereVorSchreiben(w)
@@ -604,6 +686,7 @@ export function erstelleMcpTools(app: OrdersLesen, schreiben?: OrdersSchreiben, 
       case 'orders_entwurf_anlegen': return anlegen(schreiben, input)
       case 'orders_entwurf_aendern': return aendern(schreiben, input)
       case 'orders_entwurf_loeschen': return loeschen(schreiben, input)
+      case 'orders_portfolio_einstellungen': return portfolioSetzen(schreiben, input)
       case 'orders_claude_aenderungen': return nurLesend(() => listeAenderungen(schreiben, input))
       default: return rueckgaengig(schreiben, input)
     }

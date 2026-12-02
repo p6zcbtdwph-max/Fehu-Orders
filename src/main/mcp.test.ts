@@ -57,7 +57,7 @@ function stand(): Record<string, string> {
   return out
 }
 
-const SCHREIBEN = ['orders_entwurf_anlegen', 'orders_entwurf_aendern', 'orders_entwurf_loeschen', 'orders_claude_aenderungen', 'orders_claude_rueckgaengig']
+const SCHREIBEN = ['orders_entwurf_anlegen', 'orders_entwurf_aendern', 'orders_entwurf_loeschen', 'orders_portfolio_einstellungen', 'orders_claude_aenderungen', 'orders_claude_rueckgaengig']
 
 const ALLE_AUFRUFE: [string, Record<string, unknown>][] = [
   ['orders_ueberblick', {}],
@@ -88,8 +88,8 @@ describe('Socket und Vermittler zusammen', () => {
       else if (SCHREIBEN.includes(t.name) && t.name !== 'orders_claude_aenderungen') expect(t.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: false })
       else expect(t.annotations).toEqual({ readOnlyHint: true })
     }
-    // Nichts zum Senden, Stornieren, für Pläne, Vorlagen, Einstellungen oder Schlüssel
-    expect(namen.filter((n: string) => /send|storn|cancel|plan_|vorlage|einstell|schluessel|key/.test(n) && !ALLE_AUFRUFE.some(([a]) => a === n))).toEqual([])
+    // Nichts zum Senden, Stornieren, für Pläne, Vorlagen, allgemeine Einstellungen oder Schlüssel (nur die Portfolio-Einstellungen)
+    expect(namen.filter((n: string) => /send|storn|cancel|plan_|vorlage|einstell|schluessel|key/.test(n) && !ALLE_AUFRUFE.some(([a]) => a === n))).toEqual(['orders_portfolio_einstellungen'])
   })
 
   it('ruft ein Werkzeug über den Socket auf und meldet Fehler als isError', async () => {

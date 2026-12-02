@@ -15,7 +15,7 @@ import { Coinbase } from './coinbase'
 import type { ClosedOrder, Credentials, Exchange, PairInfo } from './exchange'
 import { EXCHANGE_IDS, exchangeMeta, exchangeName, exchangeOf, isExchangeId, sendLimit, type ExchangeId } from '../shared/exchanges'
 import {
-  addClaudeAenderung, claudeSicherungAnlegen, getClaudeAenderungen, markClaudeRueckgaengig,
+  addClaudeAenderung, claudeSicherungAnlegen, portfolioStand, getClaudeAenderungen, markClaudeRueckgaengig,
   addLog, addPlan, clearAllCredentials, moveTradeKeyToMemory, tradeKeyInMemory, loadHomeIps, saveHomeIps, systemLocale, clearCredentials, exportAll, importAll, getLog, markAlarmFired, deleteDraft, deleteTemplate, getDrafts, getFillBook, saveFillBook, markDraftReleased, saveDraft, getNotified, getPlans, getSettings, getTemplates, hasRealPlan, loadCredentials, newUserref, saveCredentials, saveSettings, saveTemplate, setNotified, updatePlan, type PlanRecord, type Settings,
 } from './store'
 import type { ClearAllResult, DraftDto, KeyStatusDto, LogEntry, PlanStatusDto, SaveKeyResult, SendRequest, SendResult, TemplateDto } from '../shared/ipc'
@@ -1018,9 +1018,12 @@ export const mcpWerkzeuge = erstelleMcpTools({
   lastPrices: (ex, ids) => clientFor(ex).lastPrices(ids),
   portfolio: () => portfolioSources(),
 }, {
-  // Stufe 2: Claude schreibt nur Entwürfe (eigene, offene), über dieselben Store-Funktionen wie das Fenster
+  // Stufe 2: Claude schreibt nur Entwürfe (eigene, offene) und die Portfolio-Einstellungen, über dieselben Store-Funktionen wie das Fenster
   saveDraft: (d) => saveDraft(d),
   deleteDraft: (id) => deleteDraft(id),
+  // Nur diese vier Felder, mit denselben clean…-Prüfungen wie settings:save
+  savePortfolio: (p) => saveSettings({ portfolioTargets: cleanTargets(p.portfolioTargets), cashPots: cleanCashPots(p.cashPots), manualHoldings: cleanManual(p.manualHoldings), portfolioDrafts: p.portfolioDrafts === true }),
+  portfolioStand: () => portfolioStand(),
   addLog: (e) => addLog(e),
   sicherung: () => claudeSicherungAnlegen(),
   aenderungen: () => getClaudeAenderungen(),

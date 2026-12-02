@@ -175,6 +175,54 @@ describe('Rückgängig', () => {
   })
 })
 
+describe('Portfolio-Einstellungen', () => {
+  const setzen = (e: Record<string, unknown>) => mcp.aufrufen('orders_portfolio_einstellungen', e) as Promise<any>
+
+  it('setzt Soll-Aufteilung, Cash-Töpfe und eigene Einträge, sonst ändert sich keine Einstellung', async () => {
+    const vorher = store.getSettings()
+    const r = await setzen({ ziele: { btc: 50, ETH: 20, cash: 30 }, cash_toepfe: [{ name: 'Tagesgeld', betrag: 5000, reserve: true }], eigene_eintraege: [{ ort: 'Ledger', coin: 'btc', menge: 0.1, stand: '2026-12-01' }], entwuerfe_mitzaehlen: false })
+    expect(r.geaendert).toBe(true)
+    expect(r.hinweis).toBeUndefined()
+    const s = store.getSettings()
+    expect(s.portfolioTargets).toEqual({ BTC: 50, ETH: 20, cash: 30 })
+    expect(s.cashPots).toMatchObject([{ name: 'Tagesgeld', amount: 5000, reserve: true }])
+    expect(s.manualHoldings).toMatchObject([{ place: 'Ledger', coin: 'BTC', amount: 0.1, at: '2026-12-01' }])
+    expect(s.portfolioDrafts).toBe(false)
+    const { portfolioTargets: _a, cashPots: _b, manualHoldings: _c, portfolioDrafts: _d, ...rest } = s
+    const { portfolioTargets: _e, cashPots: _f, manualHoldings: _g, portfolioDrafts: _h, ...restVorher } = vorher
+    expect(rest).toEqual(restVorher)
+    expect(s.maxPlanEur).toBe(123)
+    expect(store.getClaudeAenderungen()[0]).toMatchObject({ aufruf_id: r.aufruf_id, bereich: 'portfolio' })
+  })
+
+  it('andere Einstellungen gehen nicht, ungültige Werte ändern nichts', async () => {
+    const vorher = lesen('settings.json')
+    await expect(setzen({ ziele: { BTC: 10 }, maxPlanEur: 100000 })).rejects.toThrow('Not allowed: maxPlanEur')
+    await expect(setzen({ tradeKeyMode: 'keep' })).rejects.toThrow('Not allowed')
+    await expect(setzen({ ziele: { 'BTC!': 50 } })).rejects.toThrow('nothing was changed')
+    await expect(setzen({ ziele: { BTC: 150 } })).rejects.toThrow('nothing was changed')
+    await expect(setzen({ cash_toepfe: [{ name: 'X', betrag: -5 }] })).rejects.toThrow('nothing was changed')
+    await expect(setzen({ eigene_eintraege: [{ ort: 'Y', coin: 'B T C', menge: 1 }] })).rejects.toThrow('nothing was changed')
+    await expect(setzen({})).rejects.toThrow('Nothing to change')
+    expect(lesen('settings.json')).toBe(vorher)
+  })
+
+  it('meldet, wenn die Ziele nicht 100 % ergeben, und lässt sich rückgängig machen', async () => {
+    const vorher = store.portfolioStand()
+    const r = await setzen({ ziele: { BTC: 60 } })
+    expect(r.hinweis).toContain('60')
+    await mcp.aufrufen('orders_claude_rueckgaengig', { aufruf_id: r.aufruf_id })
+    expect(store.portfolioStand()).toEqual(vorher)
+  })
+
+  it('Rückgängig bricht ab, wenn du die Einstellungen seitdem geändert hast', async () => {
+    const r = await setzen({ ziele: { BTC: 70, cash: 30 } })
+    store.saveSettings({ portfolioTargets: { BTC: 80, cash: 20 } })
+    await expect(mcp.aufrufen('orders_claude_rueckgaengig', { aufruf_id: r.aufruf_id })).rejects.toThrow('Nothing was undone')
+    expect(store.getSettings().portfolioTargets).toEqual({ BTC: 80, cash: 20 })
+  })
+})
+
 // ── Sicherungs-Takt und Fehler mit nachgebildeter App (eigene Uhr) ──
 function attrappe(opts: { sicherungScheitert?: boolean } = {}) {
   let uhr = 1_000_000
@@ -191,6 +239,8 @@ function attrappe(opts: { sicherungScheitert?: boolean } = {}) {
   const schreiben: OrdersSchreiben = {
     saveDraft: (d) => { drafts = [JSON.parse(JSON.stringify(d)), ...drafts.filter((x) => x.id !== d.id)] },
     deleteDraft: (id) => { drafts = drafts.filter((x) => x.id !== id) },
+    savePortfolio: () => {},
+    portfolioStand: () => ({ portfolioTargets: {}, cashPots: [], manualHoldings: [], portfolioDrafts: true }),
     addLog: () => {},
     sicherung: () => { if (opts.sicherungScheitert) throw new Error('Platte voll'); sicherungen.push(uhr) },
     aenderungen: () => aenderungen,

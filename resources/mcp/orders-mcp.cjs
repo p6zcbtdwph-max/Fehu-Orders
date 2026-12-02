@@ -115,8 +115,9 @@ function annotationen(art) {
 const ANLEITUNG =
   'Zugriff auf Fehu Orders, die App für gestaffelte Krypto-Orders (Kraken, Bitvavo, Coinbase). Lesen: Pläne, ' +
   'Entwürfe, Vorlagen, Einstellungen, Protokoll, Haltefrist und live bei der Börse Guthaben, offene Orders, ' +
-  'Plan-Status, Kurse und Portfolio. Schreiben geht nur bei Entwürfen: Claude kann Entwürfe anlegen und die ' +
-  'eigenen, noch offenen Entwürfe ändern oder löschen. Die Entwürfe des Nutzers, Pläne, Einstellungen und ' +
+  'Plan-Status, Kurse und Portfolio. Schreiben geht nur bei Entwürfen und den Portfolio-Einstellungen: Claude kann ' +
+  'Entwürfe anlegen, die eigenen, noch offenen Entwürfe ändern oder löschen und im Portfolio Soll-Aufteilung, ' +
+  'Cash-Töpfe und eigene Einträge setzen. Die Entwürfe des Nutzers, Pläne, übrigen Einstellungen und ' +
   'Schlüssel sind tabu. Nichts davon sendet etwas an eine Börse; senden kann nur der Nutzer selbst in der App. ' +
   'Vor dem ersten Schreiben sichert die App die Daten. Löschen geht nur in zwei Schritten: Der erste Aufruf zeigt ' +
   'eine Vorschau und einen Bestätigungscode. Zeig die Vorschau dem Nutzer und lösche erst nach seinem ' +
