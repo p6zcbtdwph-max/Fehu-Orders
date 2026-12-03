@@ -1,0 +1,26 @@
+# Meldet neue Versionen der Bausteine als PR (in Orders seit 03.12.2026, wie in den anderen Fehu-Apps).
+# Sicherheitslücken in Bibliotheken fallen so auf, statt unbemerkt mitzulaufen.
+# Kleine Updates kommen gesammelt in einem PR, große (neue Hauptversion) einzeln, weil sie
+# oft Umbauten brauchen. Jeder PR durchläuft den Prüflauf.
+# Monatlich: weniger PRs, weniger Prüfminuten. Ein Stau wird lokal geprüft und als ein
+# Sammel-PR übernommen.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+      time: "06:00"
+      timezone: Europe/Berlin
+    open-pull-requests-limit: 5
+    groups:
+      kleine-updates:
+        update-types: [minor, patch]
+    commit-message:
+      prefix: "Abhängigkeiten"
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: "Prüflauf"

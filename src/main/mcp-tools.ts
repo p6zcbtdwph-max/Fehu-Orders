@@ -328,6 +328,7 @@ function text(v: unknown, max: number): string | undefined {
   if (v === undefined || v === null) return undefined
   if (typeof v !== 'string') throw new Error('Text fields must be strings')
   // keine Steuerzeichen, Länge begrenzen
+  // eslint-disable-next-line no-control-regex -- Steuerzeichen sind hier genau das Ziel
   const t = v.replace(/[\u0000-\u001f\u007f]/g, ' ').trim()
   return t ? t.slice(0, max) : undefined
 }

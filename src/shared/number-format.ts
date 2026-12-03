@@ -24,7 +24,7 @@ const SEP: Record<NumberFormat, { group: string; decimal: string }> = {
  */
 export function parseNumber(text: string, format: NumberFormat): number {
   const { group, decimal } = SEP[format]
-  const s = text.trim().replace(/[\s  ']/g, '').replace(/[€$%]/g, '')
+  const s = text.trim().replace(/[\s\u00a0\u202f']/g, '').replace(/[€$%]/g, '')
   if (!s) return NaN
   const esc = (c: string) => `\\${c}`
   const re = new RegExp(`^([+-])?(\\d{1,3}(?:${esc(group)}\\d{3})+|\\d+)?(?:${esc(decimal)}(\\d*))?$`)
