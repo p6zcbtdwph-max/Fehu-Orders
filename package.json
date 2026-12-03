@@ -51,7 +51,7 @@
     "recharts": "^3.11.3"
   },
   "devDependencies": {
-    "@electron-toolkit/eslint-config-ts": "^3.1.0",
+    "@electron-toolkit/eslint-config-ts": "^4.0.0",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^20.14.8",
     "@types/react": "^19.3.3",
