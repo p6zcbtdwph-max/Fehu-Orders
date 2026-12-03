@@ -1,3 +1,5 @@
+// Ganz zuerst: falscher Claude-Eintrag (App statt Node) beendet die App, bevor sie aufgeht
+import './mcp-falscher-start'
 // Zuerst: FEHU_TEST_DATEN lenkt den Datenordner um, bevor irgendetwas ihn liest
 import { testlauf, tresor } from './testdaten'
 import { ANZEIGEGROESSEN, anzeigegroesseLesen, anzeigegroesseSchreiben, istAnzeigegroesse, naechsteAnzeigegroesse, type Anzeigegroesse } from './anzeige'
