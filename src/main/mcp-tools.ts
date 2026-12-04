@@ -465,7 +465,7 @@ export function erstelleMcpTools(app: OrdersLesen, schreiben?: OrdersSchreiben, 
     try {
       w.sicherung()
     } catch (e) {
-      throw new Error(`Backup failed, nothing was changed: ${(e as Error).message}`)
+      throw new Error(`Backup failed, nothing was changed: ${(e as Error).message}`, { cause: e })
     }
     letztesBackup = now()
   }
