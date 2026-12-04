@@ -1,5 +1,5 @@
 import { resolve } from 'path'
-import { defineConfig, externalizeDepsPlugin } from 'electron-vite'
+import { defineConfig } from 'electron-vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import type { Plugin } from 'vite'
@@ -17,8 +17,9 @@ function cspPlugin(): Plugin {
 }
 
 export default defineConfig({
-  main: { plugins: [externalizeDepsPlugin()] },
-  preload: { plugins: [externalizeDepsPlugin()] },
+  // Abhängigkeiten lagert electron-vite seit Version 5 von selbst aus (build.externalizeDeps)
+  main: {},
+  preload: {},
   renderer: {
     resolve: { alias: { '@renderer': resolve('src/renderer/src'), '@shared': resolve('src/shared') } },
     plugins: [react(), tailwindcss(), cspPlugin()],
