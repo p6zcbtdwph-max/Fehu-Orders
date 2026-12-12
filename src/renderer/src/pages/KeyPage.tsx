@@ -4,7 +4,7 @@ import { AlertTriangle, ArrowRightLeft, Check, Eye, ExternalLink, Fingerprint, G
 import type { KeyCheck, KeyStatusDto } from '@shared/ipc'
 import { checkKeyFormat, normalizeCoinbase } from '@shared/safety'
 import { EXCHANGE_IDS, exchangeMeta, exchangeName, readPermissionRows, type ExchangeId } from '@shared/exchanges'
-import { modeLabel, modeText, readKeyCanCancel, roleName, TRADE_KEY_MODES, type KeyRole, type KeyRoles, type TradeKeyMode } from '@shared/key-roles'
+import { IDLE_DAYS_OPTIONS, idleDeadline, modeLabel, modeText, readKeyCanCancel, roleName, TRADE_KEY_MODES, type KeyRole, type KeyRoles, type TradeKeyMode } from '@shared/key-roles'
 import KillSwitch from '../components/KillSwitch'
 import { tr } from '@shared/i18n'
 import SectionCard from '../components/bausteine/SectionCard'
@@ -14,6 +14,7 @@ import Knopf from '../components/bausteine/Knopf'
 import Feld from '../components/bausteine/Feld'
 import Textfeld from '../components/bausteine/Textfeld'
 import Haken from '../components/bausteine/Haken'
+import { fmtDate, fmtDateTime } from '../format'
 
 function CheckList({ checks, exchange }: { checks: KeyCheck[]; exchange: string }) {
   return (
@@ -157,6 +158,49 @@ function TradeKeyModeCard({ mode, onChanged }: { mode: TradeKeyMode; onChanged: 
   )
 }
 
+const idleLabel = (d: number): string => (d === 0 ? tr('Aus', 'Off') : tr(`${d} Tage`, `${d} days`))
+
+/**
+ * Timer: Wird die App so viele Tage nicht benutzt, löscht sie den Handels-Schlüssel aller Börsen von selbst.
+ * Gilt für alle Börsen, egal wie lange der Schlüssel sonst behalten wird.
+ */
+function TradeKeyIdleCard() {
+  const [status, setStatus] = useState<KeyStatusDto | null>(null)
+  const [saved, setSaved] = useState(false)
+  const load = () => api().keyStatus().then(setStatus).catch(() => {})
+  useEffect(() => { load() }, [])
+  const days = status?.tradeKeyIdleDays ?? 0
+  async function pick(d: number) {
+    setSaved(false)
+    setStatus((s) => (s ? { ...s, tradeKeyIdleDays: d } : s))
+    await api().saveSettings({ tradeKeyIdleDays: d })
+    setSaved(true)
+    load()
+  }
+  const options = (IDLE_DAYS_OPTIONS as readonly number[]).includes(days) ? [...IDLE_DAYS_OPTIONS] : [...IDLE_DAYS_OPTIONS, days].sort((a, b) => a - b)
+  const deadline = idleDeadline(status?.lastActivityAt, days)
+  return (
+    <SectionCard title={tr('Handels-Schlüssel automatisch löschen, wenn du die App nicht benutzt', 'Delete the trading key automatically when you do not use the app')}>
+      <div className="space-y-3 text-sm">
+        <Segmented<number> block size="md" value={days} onChange={pick} aria-label={tr('Nach wie vielen Tagen ohne Benutzung', 'After how many days without use')}
+          options={options.map((d) => ({ id: d, label: idleLabel(d) }))} />
+        <p>{days === 0
+          ? tr('Aus: Der Handels-Schlüssel bleibt, bis du ihn selbst löschst (oder je nach Einstellung oben die App schließt).', 'Off: the trading key stays until you delete it yourself (or close the app, depending on the setting above).')
+          : tr(`Benutzt du die App ${days} Tage lang nicht, löscht sie den Handels-Schlüssel aller Börsen von selbst. Der Nur-Lese-Schlüssel bleibt, du siehst weiter alles. Offene Orders bei der Börse bleiben bestehen.`, `If you do not use the app for ${days} days, it deletes the trading key of every exchange by itself. The read-only key stays, you still see everything. Open orders at the exchange stay in place.`)}</p>
+        {days > 0 && <p className="text-xs text-ink-muted">{tr(
+          'Als Benutzung zählt, wenn das Fenster der App vorne ist und du am Mac bist. Ist die App ganz geschlossen, löscht sie den Schlüssel beim nächsten Öffnen, noch bevor sie ihn benutzt.',
+          'Use means the app window is in front and you are at the Mac. If the app is fully closed, it deletes the key the next time it opens, before using it.',
+        )}</p>}
+        {days > 0 && status?.lastActivityAt !== undefined && (
+          <p className="text-xs text-ink-muted">{tr(`Zuletzt benutzt: ${fmtDateTime(status.lastActivityAt)}.`, `Last used: ${fmtDateTime(status.lastActivityAt)}.`)}{deadline !== null && Object.values(status.roles).some((r) => r.trade) ? tr(` Ohne Benutzung wird der Handels-Schlüssel ab ${fmtDate(deadline)} gelöscht.`, ` Without use, the trading key is deleted from ${fmtDate(deadline)}.`) : ''}</p>
+        )}
+        {status?.tradeKeyIdleClearedAt !== undefined && <p className="notice notice-info">{tr(`Zuletzt automatisch gelöscht am ${fmtDateTime(status.tradeKeyIdleClearedAt)}.`, `Last deleted automatically on ${fmtDateTime(status.tradeKeyIdleClearedAt)}.`)}</p>}
+        {saved && <p className="text-xs text-success-fg">{tr('Gespeichert. Gilt für alle Börsen.', 'Saved. Applies to all exchanges.')}</p>}
+      </div>
+    </SectionCard>
+  )
+}
+
 function KeyPanel({ exchange, role, roles, mode, onKeyChanged }: { exchange: ExchangeId; role: KeyRole; roles: KeyRoles; mode: TradeKeyMode; onKeyChanged: () => void }): JSX.Element {
   const ex = exchangeMeta(exchange)
   const hasKey = roles[role]
@@ -269,6 +313,7 @@ function KeyPanel({ exchange, role, roles, mode, onKeyChanged }: { exchange: Exc
         </SectionCard>
 
         {!isRead && <TradeKeyModeCard mode={mode} onChanged={onKeyChanged} />}
+        {!isRead && <TradeKeyIdleCard />}
 
         <SectionCard title={tr(`So legst du den ${rName} bei ${ex.name} an`, `How to create the ${rName.toLowerCase()} at ${ex.name}`)}>
           {isRead && <p className="notice notice-info mb-4 text-sm">{tr(`Ein zweiter, eigener Schlüssel bei ${ex.name}. Nenne ihn zum Beispiel „Fehu Orders Lesen“, damit du ihn vom Handels-Schlüssel unterscheiden kannst. Die Schritte sind dieselben, nur die Häkchen in der Tabelle sind andere.`, `A second, separate key at ${ex.name}. Name it for example “Fehu Orders Read” so you can tell it apart from the trading key. The steps are the same, only the boxes in the table differ.`)}</p>}

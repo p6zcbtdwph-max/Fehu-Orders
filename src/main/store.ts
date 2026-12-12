@@ -9,7 +9,7 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import type { ClosedOrder, Credentials } from './exchange'
 import { EXCHANGE_IDS, exchangeOf, isExchangeId, type ExchangeId } from '../shared/exchanges'
 import { cleanManualLots, type ManualLot } from '../shared/holding-period'
-import { isTradeKeyMode, KEY_ROLES, type KeyRole, type TradeKeyMode } from '../shared/key-roles'
+import { isIdleDays, isTradeKeyMode, KEY_ROLES, type KeyRole, type TradeKeyMode } from '../shared/key-roles'
 import { DEFAULT_MIN_ORDER_EUR, MAX_MIN_ORDER_EUR, type LadderInput, type LadderLevel, type Side } from '../shared/ladder'
 import type { DraftDto, LogEntry } from '../shared/ipc'
 import { makeBackup, type BackupData } from '../shared/backup'
@@ -110,6 +110,31 @@ export function clearAllCredentials(): { exchange: ExchangeId; roles: KeyRole[] 
   return out
 }
 
+/**
+ * Wann die App zuletzt benutzt wurde (Fenster im Vordergrund und jemand am Mac). Grundlage für das
+ * automatische Löschen des Handels-Schlüssels. Eigene Datei, kommt nicht in die Datensicherung.
+ */
+export interface Activity {
+  lastActivityAt?: number
+  /** Wann der Handels-Schlüssel zuletzt wegen Nicht-Benutzung gelöscht wurde */
+  tradeKeyIdleClearedAt?: number
+}
+export function getActivity(): Activity {
+  const raw = readJson<Record<string, unknown>>('activity.json', {})
+  const num = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? x : undefined)
+  return { lastActivityAt: num(raw.lastActivityAt), tradeKeyIdleClearedAt: num(raw.tradeKeyIdleClearedAt) }
+}
+/** Merkt die Benutzung. Schreibt höchstens einmal pro Minute, außer force. */
+export function touchActivity(now = Date.now(), force = false): void {
+  if (istNurLesend()) return
+  const a = getActivity()
+  if (!force && a.lastActivityAt !== undefined && now - a.lastActivityAt < 60_000 && now >= a.lastActivityAt) return
+  writeJson('activity.json', { ...a, lastActivityAt: now })
+}
+export function markTradeKeyIdleCleared(now = Date.now()): void {
+  writeJson('activity.json', { ...getActivity(), tradeKeyIdleClearedAt: now })
+}
+
 /** Eigene IP-Adressen (für die IP-Sperre der Schlüssel), verschlüsselt wie die Schlüssel. Kommen nicht in die Datensicherung. */
 const ipFile = () => file('home-ip.bin')
 
@@ -158,13 +183,15 @@ export interface Settings {
   portfolioTargets: PortfolioTargets
   /** Wie lange der Handels-Schlüssel bleibt: dauerhaft, bis die App schließt, oder nur für eine Sendung */
   tradeKeyMode: TradeKeyMode
+  /** Handels-Schlüssel nach so vielen Tagen ohne Benutzung der App automatisch löschen (0 = aus) */
+  tradeKeyIdleDays: number
   /** Portfolio: eigene Einträge für Orte ohne Schnittstelle (Wallet, Broker) */
   manualHoldings: ManualHolding[]
   /** Haltefrist: selbst eingetragene ältere Käufe (vor der App oder außerhalb gekauft) */
   manualLots: ManualLot[]
 }
 
-export const DEFAULT_SETTINGS: Settings = { tradeKeyMode: 'keep', minOrderEur: DEFAULT_MIN_ORDER_EUR, maxPlanEur: 50, watchlist: ['BTC/EUR', 'ETH/EUR'], currency: 'EUR', numberFormat: 'de', exchange: 'kraken', cashPots: [], portfolioDrafts: true, portfolioTargets: {}, manualHoldings: [], manualLots: [] }
+export const DEFAULT_SETTINGS: Settings = { tradeKeyMode: 'keep', tradeKeyIdleDays: 0, minOrderEur: DEFAULT_MIN_ORDER_EUR, maxPlanEur: 50, watchlist: ['BTC/EUR', 'ETH/EUR'], currency: 'EUR', numberFormat: 'de', exchange: 'kraken', cashPots: [], portfolioDrafts: true, portfolioTargets: {}, manualHoldings: [], manualLots: [] }
 
 export interface PlanRecord {
   /** Fehlt bei Plänen aus der Zeit, als es nur Kraken gab */
@@ -254,6 +281,7 @@ export function cleanSettings(raw: Record<string, unknown>): Settings {
   s.manualHoldings = cleanManual(raw.manualHoldings)
   if (typeof raw.portfolioDrafts === 'boolean') s.portfolioDrafts = raw.portfolioDrafts
   if (isTradeKeyMode(raw.tradeKeyMode)) s.tradeKeyMode = raw.tradeKeyMode
+  if (isIdleDays(raw.tradeKeyIdleDays)) s.tradeKeyIdleDays = raw.tradeKeyIdleDays
   s.manualLots = cleanManualLots(raw.manualLots)
   const min = Number(raw.minOrderEur)
   if (raw.minOrderEur !== undefined && raw.minOrderEur !== null && Number.isFinite(min) && min >= 1 && min <= MAX_MIN_ORDER_EUR) s.minOrderEur = min

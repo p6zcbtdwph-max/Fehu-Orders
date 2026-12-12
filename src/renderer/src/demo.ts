@@ -135,7 +135,7 @@ export function createDemoApi(): Api {
   return {
     keyStatus: () => {
       const keys = Object.fromEntries(EXCHANGE_IDS.map((id) => [id, demoRoles[id].read || demoRoles[id].trade])) as Record<ExchangeId, boolean>
-      return wait({ hasKey: keys[settings.exchange], encryption: true, touchId: true, exchange: settings.exchange, keys, roles: structuredClone(demoRoles), tradeKeyMode: settings.tradeKeyMode ?? 'keep' }, 0)
+      return wait({ hasKey: keys[settings.exchange], encryption: true, touchId: true, exchange: settings.exchange, keys, roles: structuredClone(demoRoles), tradeKeyMode: settings.tradeKeyMode ?? 'keep', tradeKeyIdleDays: settings.tradeKeyIdleDays ?? 0, lastActivityAt: Date.now() }, 0)
     },
     saveKey: async (key, secret, opts) => {
       // Im Sendefenster darf man den Handels-Schlüssel auch in der Demo „einfügen“, damit man den Ablauf sieht

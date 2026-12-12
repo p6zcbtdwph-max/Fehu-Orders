@@ -3,7 +3,7 @@ import './mcp-falscher-start'
 // Zuerst: FEHU_TEST_DATEN lenkt den Datenordner um, bevor irgendetwas ihn liest
 import { testlauf, tresor } from './testdaten'
 import { ANZEIGEGROESSEN, anzeigegroesseLesen, anzeigegroesseSchreiben, istAnzeigegroesse, naechsteAnzeigegroesse, type Anzeigegroesse } from './anzeige'
-import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, Notification, session, shell, systemPreferences } from 'electron'
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, Notification, powerMonitor, session, shell, systemPreferences } from 'electron'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { parseBackup, summarize } from '../shared/backup'
 import { localDate } from '../shared/dates'
@@ -18,11 +18,11 @@ import type { ClosedOrder, Credentials, Exchange, PairInfo } from './exchange'
 import { EXCHANGE_IDS, exchangeMeta, exchangeName, exchangeOf, isExchangeId, sendLimit, type ExchangeId } from '../shared/exchanges'
 import {
   addClaudeAenderung, claudeSicherungAnlegen, portfolioStand, getClaudeAenderungen, markClaudeRueckgaengig,
-  addLog, addPlan, clearAllCredentials, moveTradeKeyToMemory, tradeKeyInMemory, loadHomeIps, saveHomeIps, systemLocale, clearCredentials, exportAll, importAll, getLog, markAlarmFired, deleteDraft, deleteTemplate, getDrafts, getFillBook, saveFillBook, markDraftReleased, saveDraft, getNotified, getPlans, getSettings, getTemplates, hasRealPlan, loadCredentials, newUserref, saveCredentials, saveSettings, saveTemplate, setNotified, updatePlan, type PlanRecord, type Settings,
+  addLog, addPlan, clearAllCredentials, getActivity, markTradeKeyIdleCleared, touchActivity, moveTradeKeyToMemory, tradeKeyInMemory, loadHomeIps, saveHomeIps, systemLocale, clearCredentials, exportAll, importAll, getLog, markAlarmFired, deleteDraft, deleteTemplate, getDrafts, getFillBook, saveFillBook, markDraftReleased, saveDraft, getNotified, getPlans, getSettings, getTemplates, hasRealPlan, loadCredentials, newUserref, saveCredentials, saveSettings, saveTemplate, setNotified, updatePlan, type PlanRecord, type Settings,
 } from './store'
 import type { ClearAllResult, DraftDto, KeyStatusDto, LogEntry, PlanStatusDto, SaveKeyResult, SendRequest, SendResult, TemplateDto } from '../shared/ipc'
 import { cleanManualLots, dateToSec, type LotEvent } from '../shared/holding-period'
-import { checksPass, isKeyRole, isTradeKeyMode, needTradeKeyText, readChecks, roleName, type KeyRole } from '../shared/key-roles'
+import { checksPass, isIdleDays, isIdleExpired, isKeyRole, isTradeKeyMode, needTradeKeyText, readChecks, roleName, type KeyRole } from '../shared/key-roles'
 import { alarmHit, assetLabel, checkKeyFormat, normalizeCoinbase, priceGuard } from '../shared/safety'
 import { planStatus, zoneProgress, type OrderSnapshot } from '../shared/plan-status'
 import { hasZones, heldZones, isHeld, MAX_MIN_ORDER_EUR, MAX_STEPS, prepareForSend, type LadderLevel, type Side } from '../shared/ladder'
@@ -186,7 +186,9 @@ handle('key:status', (): KeyStatusDto => {
   const ex = activeEx()
   const roles = keyRoles()
   const keys = Object.fromEntries(EXCHANGE_IDS.map((id) => [id, roles[id].read || roles[id].trade])) as Record<ExchangeId, boolean>
-  return { hasKey: keys[ex], encryption: tresor().isEncryptionAvailable(), touchId: touchIdAvailable(), exchange: ex, keys, roles, tradeKeyMode: getSettings().tradeKeyMode }
+  const s = getSettings()
+  const a = getActivity()
+  return { hasKey: keys[ex], encryption: tresor().isEncryptionAvailable(), touchId: touchIdAvailable(), exchange: ex, keys, roles, tradeKeyMode: s.tradeKeyMode, tradeKeyIdleDays: s.tradeKeyIdleDays, lastActivityAt: a.lastActivityAt, tradeKeyIdleClearedAt: a.tradeKeyIdleClearedAt }
 })
 /** Der Schlüssel-Reiter verwaltet Schlüssel jeder Börse, auch wenn gerade eine andere benutzt wird */
 const keyEx = (ex: unknown): ExchangeId => (isExchangeId(ex) ? ex : activeEx())
@@ -304,6 +306,10 @@ handle('settings:save', (s: Partial<Settings>) => {
   if (s.language === 'de' || s.language === 'en') patch.language = s.language
   if (isExchangeId(s.exchange)) patch.exchange = s.exchange
   if (isTradeKeyMode(s.tradeKeyMode)) patch.tradeKeyMode = s.tradeKeyMode
+  if (s.tradeKeyIdleDays !== undefined) {
+    if (!isIdleDays(s.tradeKeyIdleDays)) throw new Error(tr('Ungültige Anzahl Tage.', 'Invalid number of days.'))
+    patch.tradeKeyIdleDays = s.tradeKeyIdleDays
+  }
   if (s.manualLots !== undefined) patch.manualLots = cleanManualLots(s.manualLots)
   if (s.cashPots !== undefined) patch.cashPots = cleanCashPots(s.cashPots)
   if (typeof s.portfolioDrafts === 'boolean') patch.portfolioDrafts = s.portfolioDrafts
@@ -315,6 +321,8 @@ handle('settings:save', (s: Partial<Settings>) => {
     patch.minOrderEur = min
   }
   const saved = saveSettings(patch)
+  // Wer den Timer einschaltet, benutzt die App gerade: Frist ab jetzt
+  if (patch.tradeKeyIdleDays) touchActivity(Date.now(), true)
   // Ab jetzt keinen Handels-Schlüssel mehr auf der Festplatte: vorhandene in den Arbeitsspeicher holen und die Datei löschen
   if (patch.tradeKeyMode && patch.tradeKeyMode !== 'keep') {
     for (const ex of EXCHANGE_IDS) if (moveTradeKeyToMemory(ex)) addLog({ action: 'key-save', success: true, message: `${exchangeName(ex)}, ${roleName('trade')}: ${tr('von der Festplatte gelöscht, bleibt nur bis zum Schließen der App', 'removed from disk, kept only until the app closes')}` })
@@ -1000,6 +1008,41 @@ handle('anzeige:setzen', (f: unknown) => {
   return anzeigegroesseSetzen(f)
 })
 
+// ── Handels-Schlüssel nach Nicht-Benutzung löschen ──
+/** Benutzung zählt nur, wenn das Fenster vorne ist und jemand am Mac ist (Maus oder Tastatur in den letzten 5 Minuten) */
+const USER_IDLE_LIMIT_S = 5 * 60
+function someoneAtTheMac(): boolean {
+  try { return powerMonitor.getSystemIdleTime() < USER_IDLE_LIMIT_S } catch { return true }
+}
+function noteActivity(): void {
+  if (mainWindow && !mainWindow.isDestroyed() && mainWindow.isFocused() && someoneAtTheMac()) touchActivity()
+}
+/**
+ * Ist die eingestellte Frist ohne Benutzung abgelaufen, löscht die App den Handels-Schlüssel aller Börsen
+ * (Datei und Arbeitsspeicher). Der Nur-Lese-Schlüssel bleibt, Ansehen geht weiter. Offene Orders bleiben bei der Börse.
+ * Läuft beim Start (vor dem Merken der neuen Benutzung) und danach alle 10 Minuten.
+ */
+export function checkTradeKeyIdle(now = Date.now()): ExchangeId[] {
+  const days = getSettings().tradeKeyIdleDays
+  if (!days) return []
+  const { lastActivityAt } = getActivity()
+  // Noch nie gemerkt (erster Start mit dieser Funktion): Frist beginnt jetzt
+  if (lastActivityAt === undefined) {
+    touchActivity(now, true)
+    return []
+  }
+  if (!isIdleExpired(lastActivityAt, days, now)) return []
+  const gone = EXCHANGE_IDS.filter((ex) => clearCredentials(ex, 'trade'))
+  if (!gone.length) return []
+  for (const ex of gone) resetClient(ex)
+  markTradeKeyIdleCleared(now)
+  const list = gone.map(exchangeName).join(', ')
+  addLog({ action: 'key-clear', success: true, message: tr(`${roleName('trade')} automatisch gelöscht (${list}): App ${days} Tage nicht benutzt`, `${roleName('trade')} deleted automatically (${list}): app not used for ${days} days`) })
+  if (Notification.isSupported()) new Notification({ title: 'Fehu Orders', body: tr(`Handels-Schlüssel gelöscht, weil die App ${days} Tage nicht benutzt wurde. Ansehen geht weiter, zum Senden fügst du ihn neu ein.`, `Trading key deleted because the app was not used for ${days} days. Viewing still works, paste it again to send.`) }).show()
+  mainWindow?.webContents.send('fills')
+  return gone
+}
+
 // ── Claude Desktop (MCP): Lesen, Schreiben nur in Claudes eigenen Entwürfen ──
 // Dieselben Funktionen wie für die Oberfläche. Kein Werkzeug sendet, storniert oder ändert Orders.
 export const mcpWerkzeuge = erstelleMcpTools({
@@ -1043,7 +1086,19 @@ app.whenReady().then(() => {
   // Das Fenster braucht keine Kamera, kein Mikrofon, keinen Standort usw.
   session.defaultSession.setPermissionRequestHandler((_wc, _perm, cb) => cb(false))
   session.defaultSession.setPermissionCheckHandler(() => false)
-  if (!imHintergrund) createWindow()
+  // Erst prüfen, ob die Frist abgelaufen ist, dann diesen Start als Benutzung merken
+  try { checkTradeKeyIdle() } catch (e) { console.error('Schlüssel-Timer', e) }
+  if (!imHintergrund) {
+    touchActivity()
+    createWindow()
+  }
+  app.on('browser-window-focus', () => noteActivity())
+  setInterval(() => {
+    try {
+      noteActivity()
+      checkTradeKeyIdle()
+    } catch (e) { console.error('Schlüssel-Timer', e) }
+  }, 10 * 60_000)
   startMcpSocket({ userData: app.getPath('userData'), appVersion: app.getVersion(), onQuit: (fn) => app.on('will-quit', fn), tools: mcpWerkzeuge })
     .catch((e) => console.error('MCP-Socket', e))
   setTimeout(pollFills, 10_000)

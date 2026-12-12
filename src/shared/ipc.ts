@@ -57,6 +57,8 @@ export interface SettingsDto {
   portfolioTargets?: PortfolioTargets
   /** Wie lange der Handels-Schlüssel bleibt (Standard: dauerhaft) */
   tradeKeyMode?: TradeKeyMode
+  /** Handels-Schlüssel nach so vielen Tagen ohne Benutzung der App automatisch löschen (0 = aus) */
+  tradeKeyIdleDays?: number
   /** Haltefrist: selbst eingetragene ältere Käufe */
   manualLots?: ManualLot[]
   /** Portfolio: eigene Einträge (Wallet, Broker) */
@@ -135,6 +137,12 @@ export interface KeyStatusDto {
   keys: Record<ExchangeId, boolean>
   roles: Record<ExchangeId, KeyRoles>
   tradeKeyMode: TradeKeyMode
+  /** Handels-Schlüssel nach so vielen Tagen ohne Benutzung löschen (0 = aus) */
+  tradeKeyIdleDays: number
+  /** Wann die App zuletzt benutzt wurde (ms seit 1970) */
+  lastActivityAt?: number
+  /** Wann der Handels-Schlüssel zuletzt wegen Nicht-Benutzung gelöscht wurde */
+  tradeKeyIdleClearedAt?: number
 }
 
 export interface ClearAllResult {

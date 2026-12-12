@@ -18,6 +18,20 @@ export type TradeKeyMode = 'keep' | 'session' | 'once'
 export const TRADE_KEY_MODES: TradeKeyMode[] = ['keep', 'session', 'once']
 export const isTradeKeyMode = (x: unknown): x is TradeKeyMode => x === 'keep' || x === 'session' || x === 'once'
 
+/** Auswahl für „Handels-Schlüssel nach x Tagen ohne Benutzung löschen“ (0 = aus) */
+export const IDLE_DAYS_OPTIONS = [0, 3, 7, 14, 30] as const
+export const MAX_IDLE_DAYS = 365
+export const isIdleDays = (x: unknown): x is number => typeof x === 'number' && Number.isInteger(x) && x >= 0 && x <= MAX_IDLE_DAYS
+export const DAY_MS = 86_400_000
+/** Ab wann der Handels-Schlüssel wegen Nicht-Benutzung gelöscht wird (null: Timer aus oder noch keine Benutzung bekannt) */
+export const idleDeadline = (lastActivityAt: number | undefined, days: number): number | null =>
+  days > 0 && lastActivityAt !== undefined && Number.isFinite(lastActivityAt) ? lastActivityAt + days * DAY_MS : null
+/** Ist die Frist abgelaufen? */
+export const isIdleExpired = (lastActivityAt: number | undefined, days: number, now: number): boolean => {
+  const d = idleDeadline(lastActivityAt, days)
+  return d !== null && now >= d
+}
+
 /** Welche Schlüssel einer Börse da sind. tradeTemporary: Handels-Schlüssel liegt nur im Arbeitsspeicher. */
 export interface KeyRoles {
   read: boolean
